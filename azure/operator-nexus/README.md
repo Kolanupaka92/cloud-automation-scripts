@@ -99,6 +99,45 @@ work on:
 | NotReady | unhealthy | hardware first, the node will follow |
 | NotReady | healthy | kubelet, CNI or the node itself |
 
+## Certificates, credentials and patching
+
+Nexus owns the certificates and credentials on its machines. Operators cannot
+replace a BMM or iDRAC certificate; what they can do is see whether the
+platform is keeping up, and rotate the credentials a cluster lists as managed.
+
+```bash
+# expiring CAs, stalled rotation (and why), iDRAC certificate
+./python/nexus_cert_check.py --rack rack-03 --bmc-tls
+
+# any TLS endpoint, verified against a machine's platform CA
+./python/nexus_cert_check.py --skip-machines --endpoint 10.1.2.3:6443 \
+    --verify-with-bmm-ca bmm-r01-s01
+
+# rotate a managed credential early
+./python/nexus_credential_rotate.py --cluster nc-dfw --cluster-resource-group rg-nc
+./python/nexus_credential_rotate.py --cluster nc-dfw --cluster-resource-group rg-nc \
+    --credential <name> --change CHG0041827
+```
+
+Rotation pauses while a machine is unhealthy, cordoned or not provisioned, so a
+long maintenance window shows up as overdue rotations. Never change a managed
+credential by hand: the next rotation fails against it.
+
+Machines are patched by a cluster runtime upgrade: control plane, then
+management, then compute one rack at a time.
+
+```bash
+./python/nexus_runtime_upgrade.py --cluster nc-dfw --cluster-resource-group rg-nc
+./python/nexus_runtime_upgrade.py --cluster nc-dfw --cluster-resource-group rg-nc \
+    --action start --target 4.1.2 --change CHG0041827 --watch
+./python/nexus_runtime_upgrade.py --cluster nc-dfw --cluster-resource-group rg-nc \
+    --action status --target 4.1.2
+```
+
+The preflight applies Microsoft's documented prerequisites. The platform runs
+its own as well, and with the default `--safeguard-mode All` refuses an upgrade
+that fails them. These scripts need azure-mgmt-networkcloud 3.x.
+
 ## Monitoring
 
 Import `workbooks/bmm-fleet-health.workbook.json` via Workbooks > New > Advanced
