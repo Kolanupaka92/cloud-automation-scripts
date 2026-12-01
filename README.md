@@ -18,7 +18,10 @@ azure/operator-nexus  bare metal lifecycle, audits, workbooks, KQL
 azure/python          orphaned resources, NSG audit, AKS, rightsizing
 azure/ansible         resource stack, VM baseline, AKS upgrades
 storage/python        Ceph throttles, Pure upgrade pre-flight
-kubernetes            Calico policy updates and audit
+kubernetes            Calico policy updates and audit, cluster security audit
+gpu                   GPU node health, NCCL regression check, Go metrics exporter
+fabric/python         InfiniBand and RoCE port health
+puppet/modules        security baseline for physical and virtual fleets
 hardware/ansible      firmware validation
 security              cert rotation, SentinelOne coverage
 network/python        NTP health
@@ -80,6 +83,28 @@ sanctioned path to a BMM.
 | `azure_vm_baseline.yml` | Standard VM: managed identity, no public IP, deny-all NSG, monitoring agent. |
 | `aks_nodepool_upgrade.yml` | Control plane first, then node pools with user pools before system pools, verifying workloads rescheduled. |
 | `aks_workload_health.yml` | Same shared role as the OpenStack and Nexus checks, so findings compare directly. |
+
+## GPU clusters and fabric
+
+For accelerator fleets, where usable compute is the metric and one bad GPU or
+one degraded link slows a whole training job. Everything here reads what the
+node already knows, so it needs no agent beyond the driver.
+
+| | |
+| --- | --- |
+| `gpu_health_check.py` | One verdict per node (HEALTHY, DEGRADED, DRAIN) from ECC errors, row remapping, Xid events, throttle reasons, thermals and PCIe link width. The Xid policy is a table with the reason for each code. `--cordon` cordons and taints the node in Kubernetes. |
+| `nccl_bench.sh`, `nccl_bench_check.py` | Run nccl-tests all_reduce_perf and compare large-message bus bandwidth against a recorded baseline. Any `#wrong` result fails the run as data corruption, and is never recorded as a baseline. |
+| `ib_port_health.py` | InfiniBand and RoCE ports from sysfs, sampled twice, so it judges what changed rather than since-boot totals: link state, trained rate against the expected one, link_downed, symbol errors, discards, RoCE retransmits. |
+| `gpu-health-exporter` (Go) | Prometheus exporter for GPU temperature, power, utilisation, memory, ECC, PCIe link and throttle reasons. nvidia-smi runs on its own schedule, so a hung driver shows as `gpu_exporter_up 0` instead of scrape timeouts. Standard library only; tested with the race detector. |
+
+## Platform security
+
+| | |
+| --- | --- |
+| `k8s_security_audit.py` | For self-managed Kubernetes: cluster-admin and wildcard RBAC, anonymous bindings, escalate/bind/impersonate, secret readers, privileged pods, host namespaces, runtime sockets, dangerous capabilities, root, literal credentials in env, namespaces without default-deny or Pod Security Admission. Accepted exceptions (GPU device plugins, CSI drivers) go in an allow file, and each needs a reason. |
+| `puppet/modules/security_baseline` | CIS-aligned Linux baseline: SSH drop-in that reloads only after `sshd -t` passes, kernel hardening, immutable audit rules, blocked kernel modules, credential file permissions per distribution. Each control can be turned off on its own. |
+| `.github/workflows/security.yml` | Every push: gitleaks over full history, bandit, pip-audit, checkov on workflows and manifests, govulncheck. Actions pinned to commit SHAs, tool versions pinned. |
+| `.github/workflows/build.yml` | Go vet, race tests and build; Puppet parser, EPP and lint checks plus a `--noop` catalog run; shellcheck. |
 
 ## Everything else
 

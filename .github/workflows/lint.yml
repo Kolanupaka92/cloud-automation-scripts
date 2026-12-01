@@ -31,7 +31,8 @@ jobs:
         run: |
           python -m compileall -q \
             openstack/python azure/python azure/operator-nexus/python \
-            storage/python kubernetes/python security/python network/python
+            storage/python kubernetes/python security/python network/python \
+            gpu/python fabric/python
 
   tests:
     name: Tests

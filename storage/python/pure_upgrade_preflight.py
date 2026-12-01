@@ -119,7 +119,8 @@ class PureClient:
         if self.session_token:
             request.add_header("x-auth-token", self.session_token)
         try:
-            with urllib.request.urlopen(request, timeout=timeout, context=self.context) as resp:
+            # self.base always starts with https://.
+            with urllib.request.urlopen(request, timeout=timeout, context=self.context) as resp:  # nosec B310
                 body = resp.read().decode() or "{}"
                 return resp.status, json.loads(body), dict(resp.headers)
         except urllib.error.HTTPError as exc:
