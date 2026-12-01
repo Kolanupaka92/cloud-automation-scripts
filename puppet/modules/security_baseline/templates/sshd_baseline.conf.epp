@@ -1,0 +1,5 @@
+<%- | Hash[String[1], String] $settings | -%>
+# Managed by Puppet (security_baseline::ssh). Local edits are overwritten.
+<% $settings.keys.sort.each |$key| { -%>
+<%= $key %> <%= $settings[$key] %>
+<% } -%>

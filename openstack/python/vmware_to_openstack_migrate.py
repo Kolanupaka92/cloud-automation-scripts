@@ -446,8 +446,9 @@ def main() -> int:
     )
     parser.add_argument("--assess-only", action="store_true", help="run the assessment and stop")
     parser.add_argument(
-        "--staging", default="/var/tmp/vmware-migration",
-        help="directory for exported and converted disks",
+        "--staging", default="/var/lib/vmware-migration",
+        help="directory for exported and converted disks; not under a world-writable "
+             "path such as /var/tmp, where another user could plant the disk we upload",
     )
     parser.add_argument(
         "--disk-format", choices=("qcow2", "raw"), default="qcow2",

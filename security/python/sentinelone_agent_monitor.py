@@ -24,6 +24,7 @@ import configparser
 import json
 import logging
 import os
+import ssl
 import subprocess
 import sys
 import urllib.error
@@ -91,9 +92,16 @@ def render(rows, columns, fmt) -> None:
 
 class SentinelOneClient:
     def __init__(self, console_url: str, token: str, verify_tls: bool = True):
+        # The API token goes in a header on every call, so anything but https
+        # (http, file:, a typo) would hand it to whoever is listening.
+        if urllib.parse.urlsplit(console_url).scheme != "https":
+            sys.exit(f"S1_CONSOLE_URL must be an https:// URL, got {console_url!r}")
         self.base = console_url.rstrip("/") + "/web/api/v2.1"
         self.token = token
-        self.verify_tls = verify_tls
+        self.context = ssl.create_default_context()
+        if not verify_tls:
+            self.context.check_hostname = False
+            self.context.verify_mode = ssl.CERT_NONE
 
     def _get(self, path: str, params: dict | None = None, timeout: int = 30) -> dict | None:
         url = f"{self.base}{path}"
@@ -103,7 +111,8 @@ class SentinelOneClient:
         request.add_header("Authorization", f"ApiToken {self.token}")
         request.add_header("Content-Type", "application/json")
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as resp:
+            # https is enforced in __init__, so no file: or http: URL reaches here.
+            with urllib.request.urlopen(request, timeout=timeout, context=self.context) as resp:  # nosec B310
                 return json.loads(resp.read().decode() or "{}")
         except urllib.error.HTTPError as exc:
             if exc.code in (401, 403):
