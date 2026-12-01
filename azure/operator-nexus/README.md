@@ -101,14 +101,51 @@ work on:
 
 ## Monitoring
 
-Import `workbooks/bmm-fleet-health.workbook.json` via Workbooks > New > Advanced
-Editor, then pick a subscription and workspace. Gives fleet tiles, rack GO/NO-GO,
-machines needing attention, node/BMM correlation, disk and network pressure, and
-the power/cordon audit trail with callers.
+Four Azure Monitor workbooks in `workbooks/`, one folder per template in the
+same layout as the
+[Application Insights Workbooks](https://github.com/microsoft/Application-Insights-Workbooks)
+gallery:
 
-The queries are in `kql/bmm_health_signals.kql` if you'd rather lift them into
-alert rules. Table names assume the standard Nexus diagnostic settings routing
-plus Container Insights, so adjust if yours go somewhere custom.
+| Workbook | Covers |
+| --- | --- |
+| `BMM Fleet Health` | Status tiles, rack GO/NO-GO against a healthy-machine floor, machines needing attention, power/cordon/detailed-status split, machines that lost power in the range. |
+| `BMM Hardware` | Alerts fired on BMMs, hardware validation and replacement candidates, iDRAC and hwmon temperatures, per-PSU input watts, filesystem device errors and read-only remounts. |
+| `BMM Network` | NIC link down and flaps, receive/transmit and CRC errors, degraded bonds and LACP mismatches, fabric port state, CRC/errors/discards, optics loss of signal, fabric device state. |
+| `BMM Lifecycle` | Power and cordon state, machines being replaced or reimaged, `actionStates` history, Resource Graph state changes, and who ran each action. |
+
+**Import.** Azure portal > Monitor > Workbooks > New > Advanced Editor (`</>`),
+paste the contents of the `.workbook` file, Apply, then Save. Every workbook
+starts with Subscription, Nexus cluster, Rack, Machines and Time range filters.
+
+**Data each one needs.**
+
+- Machine state, hardware inventory, lifecycle actions and alerts come from
+  Azure Resource Graph. Reader on the subscriptions is enough.
+- Sensors, power, NIC and fabric port telemetry are platform metrics on the
+  `bareMetalMachines` and `networkDevices` resources. No diagnostic setting or
+  workspace is needed.
+- Only the Lifecycle **Audit** tab needs a Log Analytics workspace, receiving
+  the subscription activity log (`AzureActivity`).
+- The Hardware **Alerts** tab shows whatever alert rules exist. Its Hardware /
+  Network category is read from the rule name and description, so name rules
+  accordingly. Microsoft's sample BMM alert rules are in
+  [AzureMonitorCommunity](https://github.com/microsoft/AzureMonitorCommunity/tree/master/Azure%20Services/Azure%20Operator%20Nexus).
+
+**Not verified against a live cluster.** Metric names, dimensions and property
+enums follow the Azure Monitor and Network Cloud REST references, but a few
+things could not be confirmed and may need adjusting in the portal:
+
+- `Mountpoint` as the dimension name on the filesystem metrics (one Microsoft
+  page spells it `Mount Point`).
+- `NodeNetworkStatus` with the Minimum aggregation; its documented default is
+  Count.
+- Whether Resource Graph change history records Nexus status fields such as
+  `powerState` and `cordonStatus` (the **State changes** tab).
+- Lifecycle action names other than `reimage`; the workbooks read whatever
+  `actionStates` and the activity log contain rather than matching names.
+
+`kql/bmm_health_signals.kql` holds the same Resource Graph queries standalone,
+for Resource Graph Explorer, `az graph query`, or log-search alert rules.
 
 ## Exit codes
 

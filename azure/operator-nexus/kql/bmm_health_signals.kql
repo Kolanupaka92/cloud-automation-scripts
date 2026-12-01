@@ -1,163 +1,270 @@
 // Author: Sai Kolanupaka
-// Operator Nexus, bare metal machine health signals.
+// Operator Nexus, bare metal machine (BMM) health signals.
 //
-// These are the queries behind the BMM fleet health workbook. Each block is
-// standalone; paste into Log Analytics or reference from a workbook tile.
-// Table names assume the standard Nexus diagnostic settings routing
-// (Cluster / BareMetalMachine logs and metrics into a Log Analytics workspace)
-// plus the Container Insights tables for the Nexus Kubernetes cluster.
+// Standalone versions of the queries behind the workbooks in ../workbooks.
+// Sections 1-8 run in Azure Resource Graph (portal: Resource Graph Explorer, or
+// `az graph query -q`). Section 9 runs in a Log Analytics workspace that
+// receives the subscription activity log.
 //
-// Adjust the workspace-specific table names if your diagnostic settings use
-// custom log destinations.
+// BMM state lives on the bareMetalMachines resource itself, which is why these
+// read Resource Graph. The BMM diagnostic log categories carry syslog and
+// security events, not power, cordon or readiness state.
+// Sensor, link and power telemetry are platform metrics on the same resource;
+// see the workbooks for those, or use them directly in metric alert rules.
 
 // ---------------------------------------------------------------------------
-// 1. Current BMM state, one row per machine, newest record wins.
+// 1. Current state of every machine
+//    Status is the first problem that applies, in the order of the case() below.
 // ---------------------------------------------------------------------------
-AzureDiagnostics
-| where ResourceProvider == "MICROSOFT.NETWORKCLOUD"
-| where Category == "BareMetalMachineOperations" or ResourceType == "BAREMETALMACHINES"
-| summarize arg_max(TimeGenerated, *) by MachineName = tostring(Resource)
-| project
-    TimeGenerated,
-    MachineName,
-    RackId = tostring(properties_rackId_s),
-    RackSlot = toint(properties_rackSlot_d),
-    ReadyState = tostring(properties_readyState_s),
-    PowerState = tostring(properties_powerState_s),
-    CordonStatus = tostring(properties_cordonStatus_s),
-    DetailedStatus = tostring(properties_detailedStatus_s),
-    DetailedStatusMessage = tostring(properties_detailedStatusMessage_s)
-| extend Healthy = ReadyState == "True"
-                   and PowerState == "On"
-                   and CordonStatus == "Uncordoned"
-                   and DetailedStatus in ("Available", "Provisioned")
-| order by RackId asc, RackSlot asc
-
-// ---------------------------------------------------------------------------
-// 2. Rack-level readiness; the number that decides GO / NO-GO on a window.
-// ---------------------------------------------------------------------------
-AzureDiagnostics
-| where ResourceType == "BAREMETALMACHINES"
-| summarize arg_max(TimeGenerated, *) by MachineName = tostring(Resource)
+resources
+| where type =~ 'microsoft.networkcloud/baremetalmachines'
+| extend rackId = tostring(properties.rackId)
 | extend
-    RackId = tostring(properties_rackId_s),
-    Healthy = tostring(properties_readyState_s) == "True"
-              and tostring(properties_powerState_s) == "On"
-              and tostring(properties_cordonStatus_s) == "Uncordoned"
-| summarize
-    Total = count(),
-    Healthy = countif(Healthy),
-    Cordoned = countif(tostring(properties_cordonStatus_s) == "Cordoned"),
-    PoweredOff = countif(tostring(properties_powerState_s) == "Off")
-    by RackId
-| extend MaintenanceHeadroom = Healthy - 3   // the minimum this rack must retain
-| extend Verdict = iff(MaintenanceHeadroom > 0, "GO", "NO-GO")
-| order by RackId asc
+    Rack = tostring(split(rackId, '/')[-1]),
+    Slot = toint(properties.rackSlot),
+    MachineName = tostring(properties.machineName),
+    Power = tostring(properties.powerState),
+    Ready = tostring(properties.readyState),
+    Cordon = tostring(properties.cordonStatus),
+    Detailed = tostring(properties.detailedStatus),
+    Message = tostring(properties.detailedStatusMessage),
+    HwValidation = tostring(properties.hardwareValidationStatus.result),
+    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),
+    Roles = tostring(properties.machineRoles),
+    KubernetesNode = tostring(properties.kubernetesNodeName),
+    Serial = tostring(properties.serialNumber),
+    Version = tostring(properties.machineClusterVersion)
+| extend Status = case(
+    Power == 'Off', 'Powered off',
+    Detailed == 'Error', 'Error',
+    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,
+    Ready != 'True', 'Not ready',
+    HwValidation == 'Fail', 'Hardware validation failed',
+    Cordon == 'Cordoned', 'Cordoned',
+    'Healthy')
+| project Machine = id, Rack, Slot, Status, Power, Ready, Cordon, ['Detailed status'] = Detailed, Message, ['Hardware validation'] = HwValidation, KubernetesNode, Roles, Serial, Version
+| order by Rack asc, Slot asc
 
 // ---------------------------------------------------------------------------
-// 3. State transitions over the window; what actually changed and when.
-//    Use this to prove a maintenance window did only what it was supposed to.
+// 2. Rack readiness: GO when a rack can lose one more machine
+//    and still keep `floor` healthy ones.
 // ---------------------------------------------------------------------------
-let window = 7d;
-AzureDiagnostics
-| where TimeGenerated > ago(window)
-| where ResourceType == "BAREMETALMACHINES"
-| project TimeGenerated, MachineName = tostring(Resource),
-          PowerState = tostring(properties_powerState_s),
-          CordonStatus = tostring(properties_cordonStatus_s),
-          ReadyState = tostring(properties_readyState_s)
-| sort by MachineName asc, TimeGenerated asc
-| extend PrevPower = prev(PowerState), PrevMachine = prev(MachineName)
-| where MachineName == PrevMachine and PowerState != PrevPower
-| project TimeGenerated, MachineName, Transition = strcat(PrevPower, " -> ", PowerState)
-| order by TimeGenerated desc
-
-// ---------------------------------------------------------------------------
-// 4. Hardware alerts raised against bare metal machines.
-// ---------------------------------------------------------------------------
-AlertsManagementResources
-| where type =~ "microsoft.alertsmanagement/alerts"
+let floor = 3;
+resources
+| where type =~ 'microsoft.networkcloud/baremetalmachines'
+| extend rackId = tostring(properties.rackId)
 | extend
-    Severity = tostring(properties.essentials.severity),
-    State = tostring(properties.essentials.alertState),
-    Target = tostring(properties.essentials.targetResource),
-    FiredAt = todatetime(properties.essentials.startDateTime)
-| where Target has "/bareMetalMachines/"
-| where State != "Closed"
-| project FiredAt, Severity, State, Machine = tostring(split(Target, "/")[-1]),
-          AlertRule = tostring(properties.essentials.alertRule)
+    Rack = tostring(split(rackId, '/')[-1]),
+    Slot = toint(properties.rackSlot),
+    MachineName = tostring(properties.machineName),
+    Power = tostring(properties.powerState),
+    Ready = tostring(properties.readyState),
+    Cordon = tostring(properties.cordonStatus),
+    Detailed = tostring(properties.detailedStatus),
+    Message = tostring(properties.detailedStatusMessage),
+    HwValidation = tostring(properties.hardwareValidationStatus.result),
+    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),
+    Roles = tostring(properties.machineRoles),
+    KubernetesNode = tostring(properties.kubernetesNodeName),
+    Serial = tostring(properties.serialNumber),
+    Version = tostring(properties.machineClusterVersion)
+| extend Status = case(
+    Power == 'Off', 'Powered off',
+    Detailed == 'Error', 'Error',
+    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,
+    Ready != 'True', 'Not ready',
+    HwValidation == 'Fail', 'Hardware validation failed',
+    Cordon == 'Cordoned', 'Cordoned',
+    'Healthy')
+| summarize Machines = count(), Healthy = countif(Status == 'Healthy'),
+    PoweredOff = countif(Power == 'Off'), NotReady = countif(Ready != 'True'),
+    Cordoned = countif(Cordon == 'Cordoned')
+    by Rack
+| extend Headroom = Healthy - floor
+| extend Verdict = iff(Headroom > 0, 'GO', 'NO-GO')
+| order by Rack asc
+
+// ---------------------------------------------------------------------------
+// 3. Machines needing attention
+// ---------------------------------------------------------------------------
+resources
+| where type =~ 'microsoft.networkcloud/baremetalmachines'
+| extend rackId = tostring(properties.rackId)
+| extend
+    Rack = tostring(split(rackId, '/')[-1]),
+    Slot = toint(properties.rackSlot),
+    MachineName = tostring(properties.machineName),
+    Power = tostring(properties.powerState),
+    Ready = tostring(properties.readyState),
+    Cordon = tostring(properties.cordonStatus),
+    Detailed = tostring(properties.detailedStatus),
+    Message = tostring(properties.detailedStatusMessage),
+    HwValidation = tostring(properties.hardwareValidationStatus.result),
+    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),
+    Roles = tostring(properties.machineRoles),
+    KubernetesNode = tostring(properties.kubernetesNodeName),
+    Serial = tostring(properties.serialNumber),
+    Version = tostring(properties.machineClusterVersion)
+| extend Status = case(
+    Power == 'Off', 'Powered off',
+    Detailed == 'Error', 'Error',
+    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,
+    Ready != 'True', 'Not ready',
+    HwValidation == 'Fail', 'Hardware validation failed',
+    Cordon == 'Cordoned', 'Cordoned',
+    'Healthy')
+| where Status != 'Healthy'
+| project Machine = id, Rack, Slot, Status, Power, Ready, Cordon, ['Detailed status'] = Detailed, Message, ['Hardware validation'] = HwValidation, KubernetesNode, Roles, Serial, Version
+| order by Rack asc, Slot asc
+
+// ---------------------------------------------------------------------------
+// 4. Hardware replacement candidates
+//    Failed hardware validation, or stuck in Error.
+// ---------------------------------------------------------------------------
+resources
+| where type =~ 'microsoft.networkcloud/baremetalmachines'
+| extend rackId = tostring(properties.rackId)
+| extend
+    Rack = tostring(split(rackId, '/')[-1]),
+    Slot = toint(properties.rackSlot),
+    MachineName = tostring(properties.machineName),
+    Power = tostring(properties.powerState),
+    Ready = tostring(properties.readyState),
+    Cordon = tostring(properties.cordonStatus),
+    Detailed = tostring(properties.detailedStatus),
+    Message = tostring(properties.detailedStatusMessage),
+    HwValidation = tostring(properties.hardwareValidationStatus.result),
+    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),
+    Roles = tostring(properties.machineRoles),
+    KubernetesNode = tostring(properties.kubernetesNodeName),
+    Serial = tostring(properties.serialNumber),
+    Version = tostring(properties.machineClusterVersion)
+| extend Status = case(
+    Power == 'Off', 'Powered off',
+    Detailed == 'Error', 'Error',
+    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,
+    Ready != 'True', 'Not ready',
+    HwValidation == 'Fail', 'Hardware validation failed',
+    Cordon == 'Cordoned', 'Cordoned',
+    'Healthy')
+| where HwValidation == 'Fail' or Detailed == 'Error'
+| project Machine = id, Rack, Slot, Status, HwValidation, HwValidatedAt, Detailed, Message, Serial
+| order by Rack asc, Slot asc
+
+// ---------------------------------------------------------------------------
+// 5. NICs not Up in the platform's hardware inventory
+// ---------------------------------------------------------------------------
+resources
+| where type =~ 'microsoft.networkcloud/baremetalmachines'
+| extend rackId = tostring(properties.rackId)
+| extend
+    Rack = tostring(split(rackId, '/')[-1]),
+    Slot = toint(properties.rackSlot),
+    MachineName = tostring(properties.machineName),
+    Power = tostring(properties.powerState),
+    Ready = tostring(properties.readyState),
+    Cordon = tostring(properties.cordonStatus),
+    Detailed = tostring(properties.detailedStatus),
+    Message = tostring(properties.detailedStatusMessage),
+    HwValidation = tostring(properties.hardwareValidationStatus.result),
+    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),
+    Roles = tostring(properties.machineRoles),
+    KubernetesNode = tostring(properties.kubernetesNodeName),
+    Serial = tostring(properties.serialNumber),
+    Version = tostring(properties.machineClusterVersion)
+| extend Status = case(
+    Power == 'Off', 'Powered off',
+    Detailed == 'Error', 'Error',
+    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,
+    Ready != 'True', 'Not ready',
+    HwValidation == 'Fail', 'Hardware validation failed',
+    Cordon == 'Cordoned', 'Cordoned',
+    'Healthy')
+| mv-expand nic = properties.hardwareInventory.interfaces
+| extend Interface = tostring(nic.name), Link = tostring(nic.linkStatus)
+| where Link !~ 'Up'
+| project Machine = id, Rack, Slot, Interface, Link, Status
+| order by Rack asc, Slot asc, Interface asc
+
+// ---------------------------------------------------------------------------
+// 6. Lifecycle actions (replace, reimage, power, cordon) recorded on machines
+//    Plus anything being provisioned or deprovisioned right now.
+// ---------------------------------------------------------------------------
+resources
+| where type =~ 'microsoft.networkcloud/baremetalmachines'
+| extend rackId = tostring(properties.rackId)
+| extend
+    Rack = tostring(split(rackId, '/')[-1]),
+    Slot = toint(properties.rackSlot),
+    MachineName = tostring(properties.machineName),
+    Power = tostring(properties.powerState),
+    Ready = tostring(properties.readyState),
+    Cordon = tostring(properties.cordonStatus),
+    Detailed = tostring(properties.detailedStatus),
+    Message = tostring(properties.detailedStatusMessage),
+    HwValidation = tostring(properties.hardwareValidationStatus.result),
+    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),
+    Roles = tostring(properties.machineRoles),
+    KubernetesNode = tostring(properties.kubernetesNodeName),
+    Serial = tostring(properties.serialNumber),
+    Version = tostring(properties.machineClusterVersion)
+| extend Status = case(
+    Power == 'Off', 'Powered off',
+    Detailed == 'Error', 'Error',
+    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,
+    Ready != 'True', 'Not ready',
+    HwValidation == 'Fail', 'Hardware validation failed',
+    Cordon == 'Cordoned', 'Cordoned',
+    'Healthy')
+| mv-expand action = properties.actionStates
+| extend Action = tostring(split(tostring(action.actionType), '/')[-2]),
+         ActionStatus = tostring(action.status),
+         Started = todatetime(action.startTime), Ended = todatetime(action.endTime)
+| where isnotempty(Action) or Detailed in ('Provisioning', 'Deprovisioning', 'Preparing')
+| project Started, Ended, Machine = id, Rack, Slot, Action, ActionStatus, Detailed, Serial
+| order by Started desc
+
+// ---------------------------------------------------------------------------
+// 7. Open alerts on bare metal machines
+// ---------------------------------------------------------------------------
+alertsmanagementresources
+| where type =~ 'microsoft.alertsmanagement/alerts'
+| extend Target = tostring(properties.essentials.targetResource),
+         FiredAt = todatetime(properties.essentials.startDateTime),
+         Severity = tostring(properties.essentials.severity),
+         Condition = tostring(properties.essentials.monitorCondition),
+         Rule = tostring(split(tostring(properties.essentials.alertRule), '/')[-1])
+| where Target contains '/baremetalmachines/' and Condition == 'Fired'
+| project FiredAt, Severity, Machine = Target, Rule
 | order by Severity asc, FiredAt desc
 
 // ---------------------------------------------------------------------------
-// 5. Nexus Kubernetes nodes correlated with the BMM hosting them.
-//    A NotReady node is only actionable once you know which machine to look at.
+// 8. Power, cordon, readiness and serial-number changes
+//    Resource Graph change history, about 14 days. Coverage of Nexus status
+//    fields depends on the platform; empty is not proof nothing changed.
 // ---------------------------------------------------------------------------
-let bmm =
-    AzureDiagnostics
-    | where ResourceType == "BAREMETALMACHINES"
-    | summarize arg_max(TimeGenerated, *) by MachineName = tostring(Resource)
-    | project MachineName,
-              KubernetesNode = tostring(properties_kubernetesNodeName_s),
-              RackId = tostring(properties_rackId_s),
-              PowerState = tostring(properties_powerState_s),
-              BmmReady = tostring(properties_readyState_s);
-KubeNodeInventory
-| where TimeGenerated > ago(15m)
-| summarize arg_max(TimeGenerated, *) by Computer
-| project KubernetesNode = Computer, NodeStatus = Status, LastSeen = TimeGenerated
-| join kind=leftouter bmm on KubernetesNode
-| project LastSeen, KubernetesNode, NodeStatus, MachineName, RackId, PowerState, BmmReady
-| extend Correlation = case(
-      NodeStatus != "Ready" and PowerState == "Off", "expected: BMM is powered off",
-      NodeStatus != "Ready" and BmmReady != "True",  "BMM is also unhealthy, hardware first",
-      NodeStatus != "Ready",                          "BMM healthy but node NotReady, kubelet/CNI",
-      "healthy")
-| where NodeStatus != "Ready"
-| order by RackId asc
+resourcechanges
+| extend Target = tostring(properties.targetResourceId),
+         ChangedAt = todatetime(properties.changeAttributes.timestamp),
+         Changes = properties.changes
+| where Target contains '/baremetalmachines/'
+| extend Power = Changes['properties.powerState'],
+         Cordon = Changes['properties.cordonStatus'],
+         Ready = Changes['properties.readyState'],
+         Serial = Changes['properties.serialNumber']
+| where isnotnull(Power) or isnotnull(Cordon) or isnotnull(Ready) or isnotnull(Serial)
+| project ChangedAt, Machine = Target, Power, Cordon, Ready, Serial
+| order by ChangedAt desc
 
 // ---------------------------------------------------------------------------
-// 6. Disk pressure and filesystem utilisation on Nexus Kubernetes nodes.
-// ---------------------------------------------------------------------------
-InsightsMetrics
-| where TimeGenerated > ago(1h)
-| where Namespace == "container.azm.ms/disk" and Name == "used_percent"
-| extend Device = tostring(todynamic(Tags)["device"]),
-         MountPath = tostring(todynamic(Tags)["path"])
-| summarize UsedPct = max(Val) by Computer, Device, MountPath
-| where UsedPct >= 80
-| extend Severity = iff(UsedPct >= 90, "CRITICAL", "WARN")
-| order by UsedPct desc
-
-// ---------------------------------------------------------------------------
-// 7. Network interface errors and drops on the fabric-facing interfaces.
-// ---------------------------------------------------------------------------
-InsightsMetrics
-| where TimeGenerated > ago(6h)
-| where Namespace == "container.azm.ms/net"
-| where Name in ("err_in", "err_out", "drop_in", "drop_out")
-| extend Interface = tostring(todynamic(Tags)["interface"])
-| summarize Total = sum(Val) by Computer, Interface, Name
-| where Total > 0
-| summarize Errors = sumif(Total, Name startswith "err"),
-            Drops  = sumif(Total, Name startswith "drop")
-            by Computer, Interface
-| where Errors > 0 or Drops > 1000
-| order by Errors desc, Drops desc
-
-// ---------------------------------------------------------------------------
-// 8. Maintenance window audit trail; every power and cordon action, by whom.
-//    This is the query that answers "who took that machine down".
+// 9. Who ran what: every BMM action in the activity log (Log Analytics)
+//    Needs a diagnostic setting sending the subscription activity log to the workspace.
 // ---------------------------------------------------------------------------
 let window = 30d;
 AzureActivity
 | where TimeGenerated > ago(window)
-| where OperationNameValue has "MICROSOFT.NETWORKCLOUD/BAREMETALMACHINES"
-| where OperationNameValue has_any ("POWEROFF", "START", "RESTART", "CORDON", "UNCORDON", "REPLACE")
-| project
-    TimeGenerated,
-    Machine = tostring(split(_ResourceId, "/")[-1]),
-    Operation = tostring(split(OperationNameValue, "/")[-2]),
-    Status = ActivityStatusValue,
-    Caller,
-    CorrelationId
+| where OperationNameValue startswith 'MICROSOFT.NETWORKCLOUD/BAREMETALMACHINES/'
+| project TimeGenerated, Machine = tostring(split(_ResourceId, '/')[-1]),
+    Operation = tostring(split(OperationNameValue, '/')[-2]),
+    Status = ActivityStatusValue, Caller, CorrelationId
 | order by TimeGenerated desc

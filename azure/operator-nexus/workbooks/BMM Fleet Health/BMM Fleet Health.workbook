@@ -1,0 +1,878 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "content": {
+        "json": "## Operator Nexus: BMM fleet health\n\n<sub>Author: Sai Kolanupaka</sub>\n\nLive state of every bare metal machine (BMM) from Azure Resource Graph, plus power telemetry from platform metrics. Nothing here needs a Log Analytics workspace.\n\n**Status** is the first problem that applies, in this order: powered off, error, being provisioned or deprovisioned, not ready, hardware validation failed, cordoned."
+      },
+      "name": "header"
+    },
+    {
+      "type": 9,
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "parameters": [
+          {
+            "id": "b64a9e87-ed54-5433-b01a-8b88ab90acb3",
+            "version": "KqlParameterItem/1.0",
+            "name": "Subscription",
+            "type": 6,
+            "isRequired": true,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "value": [
+              "value::all"
+            ],
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "includeAll": false,
+              "showDefault": false
+            }
+          },
+          {
+            "id": "539d0961-8dfc-5d50-86e5-daeb15e0d3c2",
+            "version": "KqlParameterItem/1.0",
+            "name": "Cluster",
+            "label": "Nexus cluster",
+            "type": 5,
+            "isRequired": true,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "resources\n| where type =~ 'microsoft.networkcloud/clusters'\n| project id",
+            "crossComponentResources": [
+              "{Subscription}"
+            ],
+            "value": [
+              "value::all"
+            ],
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "showDefault": false
+            },
+            "queryType": 1,
+            "resourceType": "microsoft.resourcegraph/resources"
+          },
+          {
+            "id": "36f81c19-8af6-5f10-b74e-6d11f1b3314a",
+            "version": "KqlParameterItem/1.0",
+            "name": "Rack",
+            "type": 2,
+            "isRequired": true,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| summarize by value = tostring(properties.rackId)\n| extend label = tostring(split(value, '/')[-1])\n| order by label asc",
+            "crossComponentResources": [
+              "{Subscription}"
+            ],
+            "value": [
+              "value::all"
+            ],
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "selectAllValue": "all",
+              "showDefault": false
+            },
+            "queryType": 1,
+            "resourceType": "microsoft.resourcegraph/resources"
+          },
+          {
+            "id": "0af34e82-0b94-50c2-9edf-49ecb3af98b0",
+            "version": "KqlParameterItem/1.0",
+            "name": "BareMetalMachines",
+            "label": "Machines",
+            "type": 5,
+            "isRequired": true,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| where 'all' in ({Rack}) or tostring(properties.rackId) in~ ({Rack})\n| order by tostring(properties.rackId) asc, toint(properties.rackSlot) asc\n| project id",
+            "crossComponentResources": [
+              "{Subscription}"
+            ],
+            "value": [
+              "value::all"
+            ],
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "showDefault": false
+            },
+            "queryType": 1,
+            "resourceType": "microsoft.resourcegraph/resources"
+          },
+          {
+            "id": "affeb468-e2bc-5cd3-96a7-d9f96bc6e829",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "label": "Time range",
+            "type": 4,
+            "isRequired": true,
+            "value": {
+              "durationMs": 86400000
+            },
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 43200000
+                },
+                {
+                  "durationMs": 86400000
+                },
+                {
+                  "durationMs": 259200000
+                },
+                {
+                  "durationMs": 604800000
+                },
+                {
+                  "durationMs": 1209600000
+                },
+                {
+                  "durationMs": 2592000000
+                }
+              ],
+              "allowCustom": true
+            }
+          },
+          {
+            "id": "3e07525c-d4ec-5f0c-b60d-86056d53cf1b",
+            "version": "KqlParameterItem/1.0",
+            "name": "MinHealthyPerRack",
+            "label": "Healthy machines a rack keeps",
+            "type": 1,
+            "isRequired": true,
+            "value": "3",
+            "typeSettings": {
+              "paramValidationRules": [
+                {
+                  "regExp": "^[0-9]+$",
+                  "match": true,
+                  "message": "Enter a whole number"
+                }
+              ]
+            }
+          }
+        ],
+        "style": "pills",
+        "queryType": 1,
+        "resourceType": "microsoft.resourcegraph/resources"
+      },
+      "name": "parameters"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| extend rackId = tostring(properties.rackId)\n| where 'all' in ({Rack}) or rackId in~ ({Rack})\n| extend\n    Rack = tostring(split(rackId, '/')[-1]),\n    Slot = toint(properties.rackSlot),\n    MachineName = tostring(properties.machineName),\n    Power = tostring(properties.powerState),\n    Ready = tostring(properties.readyState),\n    Cordon = tostring(properties.cordonStatus),\n    Detailed = tostring(properties.detailedStatus),\n    Message = tostring(properties.detailedStatusMessage),\n    HwValidation = tostring(properties.hardwareValidationStatus.result),\n    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),\n    Roles = tostring(properties.machineRoles),\n    KubernetesNode = tostring(properties.kubernetesNodeName),\n    Serial = tostring(properties.serialNumber),\n    Version = tostring(properties.machineClusterVersion)\n| extend Status = case(\n    Power == 'Off', 'Powered off',\n    Detailed == 'Error', 'Error',\n    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,\n    Ready != 'True', 'Not ready',\n    HwValidation == 'Fail', 'Hardware validation failed',\n    Cordon == 'Cordoned', 'Cordoned',\n    'Healthy')\n| summarize Machines = count() by Status\n| extend Order = case(Status == 'Healthy', 0, Status in ('Powered off', 'Error', 'Not ready'), 1, 2)\n| order by Order asc, Machines desc\n| project Status, Machines",
+        "size": 4,
+        "queryType": 1,
+        "resourceType": "microsoft.resourcegraph/resources",
+        "crossComponentResources": [
+          "{Subscription}"
+        ],
+        "visualization": "tiles",
+        "tileSettings": {
+          "titleContent": {
+            "columnMatch": "Status",
+            "formatter": 1
+          },
+          "leftContent": {
+            "columnMatch": "Machines",
+            "formatter": 12,
+            "formatOptions": {
+              "palette": "auto"
+            }
+          },
+          "showBorder": true
+        },
+        "noDataMessage": "No bare metal machines match the selected subscriptions, clusters and racks.",
+        "noDataMessageStyle": 3
+      },
+      "name": "status-tiles"
+    },
+    {
+      "type": 1,
+      "content": {
+        "json": "### Rack readiness\nA rack is **GO** for maintenance when it can lose one more machine and still keep `{MinHealthyPerRack}` healthy ones."
+      },
+      "name": "racks-header"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| extend rackId = tostring(properties.rackId)\n| where 'all' in ({Rack}) or rackId in~ ({Rack})\n| extend\n    Rack = tostring(split(rackId, '/')[-1]),\n    Slot = toint(properties.rackSlot),\n    MachineName = tostring(properties.machineName),\n    Power = tostring(properties.powerState),\n    Ready = tostring(properties.readyState),\n    Cordon = tostring(properties.cordonStatus),\n    Detailed = tostring(properties.detailedStatus),\n    Message = tostring(properties.detailedStatusMessage),\n    HwValidation = tostring(properties.hardwareValidationStatus.result),\n    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),\n    Roles = tostring(properties.machineRoles),\n    KubernetesNode = tostring(properties.kubernetesNodeName),\n    Serial = tostring(properties.serialNumber),\n    Version = tostring(properties.machineClusterVersion)\n| extend Status = case(\n    Power == 'Off', 'Powered off',\n    Detailed == 'Error', 'Error',\n    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,\n    Ready != 'True', 'Not ready',\n    HwValidation == 'Fail', 'Hardware validation failed',\n    Cordon == 'Cordoned', 'Cordoned',\n    'Healthy')\n| summarize Machines = count(), Healthy = countif(Status == 'Healthy'),\n    ['Powered off'] = countif(Power == 'Off'), ['Not ready'] = countif(Ready != 'True'),\n    Cordoned = countif(Cordon == 'Cordoned'), Error = countif(Detailed == 'Error'),\n    ['Being (de)provisioned'] = countif(Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'))\n    by Rack\n| extend Headroom = Healthy - {MinHealthyPerRack}\n| extend Verdict = iff(Headroom > 0, 'GO', 'NO-GO')\n| project Rack, Verdict, Headroom, Machines, Healthy, ['Powered off'], ['Not ready'], Cordoned, Error, ['Being (de)provisioned']\n| order by Rack asc",
+        "size": 0,
+        "queryType": 1,
+        "resourceType": "microsoft.resourcegraph/resources",
+        "crossComponentResources": [
+          "{Subscription}"
+        ],
+        "visualization": "table",
+        "gridSettings": {
+          "formatters": [
+            {
+              "columnMatch": "Verdict",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "icons",
+                "thresholdsGrid": [
+                  {
+                    "operator": "==",
+                    "thresholdValue": "GO",
+                    "representation": "success",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "Default",
+                    "thresholdValue": null,
+                    "representation": "4",
+                    "text": "{0}"
+                  }
+                ]
+              }
+            },
+            {
+              "columnMatch": "Healthy",
+              "formatter": 8,
+              "formatOptions": {
+                "min": 0,
+                "palette": "green"
+              }
+            }
+          ],
+          "filter": true
+        }
+      },
+      "name": "rack-readiness"
+    },
+    {
+      "type": 1,
+      "content": {
+        "json": "### Machines needing attention"
+      },
+      "name": "attention-header"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| extend rackId = tostring(properties.rackId)\n| where 'all' in ({Rack}) or rackId in~ ({Rack})\n| extend\n    Rack = tostring(split(rackId, '/')[-1]),\n    Slot = toint(properties.rackSlot),\n    MachineName = tostring(properties.machineName),\n    Power = tostring(properties.powerState),\n    Ready = tostring(properties.readyState),\n    Cordon = tostring(properties.cordonStatus),\n    Detailed = tostring(properties.detailedStatus),\n    Message = tostring(properties.detailedStatusMessage),\n    HwValidation = tostring(properties.hardwareValidationStatus.result),\n    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),\n    Roles = tostring(properties.machineRoles),\n    KubernetesNode = tostring(properties.kubernetesNodeName),\n    Serial = tostring(properties.serialNumber),\n    Version = tostring(properties.machineClusterVersion)\n| extend Status = case(\n    Power == 'Off', 'Powered off',\n    Detailed == 'Error', 'Error',\n    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,\n    Ready != 'True', 'Not ready',\n    HwValidation == 'Fail', 'Hardware validation failed',\n    Cordon == 'Cordoned', 'Cordoned',\n    'Healthy')\n| where Status != 'Healthy'\n| project Machine = id, Rack, Slot, Status, Power, Ready, Cordon, ['Detailed status'] = Detailed, Message, ['Hardware validation'] = HwValidation, KubernetesNode, Roles, Serial, Version\n| order by Rack asc, Slot asc",
+        "size": 0,
+        "queryType": 1,
+        "resourceType": "microsoft.resourcegraph/resources",
+        "crossComponentResources": [
+          "{Subscription}"
+        ],
+        "visualization": "table",
+        "gridSettings": {
+          "formatters": [
+            {
+              "columnMatch": "Machine",
+              "formatter": 13,
+              "formatOptions": {
+                "linkTarget": "Resource",
+                "showIcon": true
+              }
+            },
+            {
+              "columnMatch": "Status",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "icons",
+                "thresholdsGrid": [
+                  {
+                    "operator": "==",
+                    "thresholdValue": "Healthy",
+                    "representation": "success",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "==",
+                    "thresholdValue": "Powered off",
+                    "representation": "4",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "==",
+                    "thresholdValue": "Not ready",
+                    "representation": "4",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "==",
+                    "thresholdValue": "Error",
+                    "representation": "4",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "==",
+                    "thresholdValue": "Hardware validation failed",
+                    "representation": "4",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "==",
+                    "thresholdValue": "Provisioning",
+                    "representation": "2",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "==",
+                    "thresholdValue": "Deprovisioning",
+                    "representation": "2",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "==",
+                    "thresholdValue": "Preparing",
+                    "representation": "2",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "==",
+                    "thresholdValue": "Cordoned",
+                    "representation": "2",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "Default",
+                    "thresholdValue": null,
+                    "representation": "unknown",
+                    "text": "{0}"
+                  }
+                ]
+              }
+            },
+            {
+              "columnMatch": "Power",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "icons",
+                "thresholdsGrid": [
+                  {
+                    "operator": "==",
+                    "thresholdValue": "On",
+                    "representation": "success",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "==",
+                    "thresholdValue": "Off",
+                    "representation": "4",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "Default",
+                    "thresholdValue": null,
+                    "representation": "unknown",
+                    "text": "{0}"
+                  }
+                ]
+              }
+            },
+            {
+              "columnMatch": "Cordon",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "icons",
+                "thresholdsGrid": [
+                  {
+                    "operator": "==",
+                    "thresholdValue": "Uncordoned",
+                    "representation": "success",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "==",
+                    "thresholdValue": "Cordoned",
+                    "representation": "2",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "Default",
+                    "thresholdValue": null,
+                    "representation": "unknown",
+                    "text": "{0}"
+                  }
+                ]
+              }
+            },
+            {
+              "columnMatch": "Ready",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "icons",
+                "thresholdsGrid": [
+                  {
+                    "operator": "==",
+                    "thresholdValue": "True",
+                    "representation": "success",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "==",
+                    "thresholdValue": "False",
+                    "representation": "4",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "Default",
+                    "thresholdValue": null,
+                    "representation": "unknown",
+                    "text": "{0}"
+                  }
+                ]
+              }
+            },
+            {
+              "columnMatch": "Hardware validation",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "icons",
+                "thresholdsGrid": [
+                  {
+                    "operator": "==",
+                    "thresholdValue": "Pass",
+                    "representation": "success",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "==",
+                    "thresholdValue": "Fail",
+                    "representation": "4",
+                    "text": "{0}"
+                  },
+                  {
+                    "operator": "Default",
+                    "thresholdValue": null,
+                    "representation": "Blank",
+                    "text": "not run"
+                  }
+                ]
+              }
+            }
+          ],
+          "filter": true,
+          "sortBy": [
+            {
+              "itemKey": "Rack",
+              "sortOrder": 1
+            }
+          ]
+        },
+        "noDataMessage": "Every machine in scope is healthy.",
+        "noDataMessageStyle": 3
+      },
+      "name": "attention"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| extend rackId = tostring(properties.rackId)\n| where 'all' in ({Rack}) or rackId in~ ({Rack})\n| extend\n    Rack = tostring(split(rackId, '/')[-1]),\n    Slot = toint(properties.rackSlot),\n    MachineName = tostring(properties.machineName),\n    Power = tostring(properties.powerState),\n    Ready = tostring(properties.readyState),\n    Cordon = tostring(properties.cordonStatus),\n    Detailed = tostring(properties.detailedStatus),\n    Message = tostring(properties.detailedStatusMessage),\n    HwValidation = tostring(properties.hardwareValidationStatus.result),\n    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),\n    Roles = tostring(properties.machineRoles),\n    KubernetesNode = tostring(properties.kubernetesNodeName),\n    Serial = tostring(properties.serialNumber),\n    Version = tostring(properties.machineClusterVersion)\n| extend Status = case(\n    Power == 'Off', 'Powered off',\n    Detailed == 'Error', 'Error',\n    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,\n    Ready != 'True', 'Not ready',\n    HwValidation == 'Fail', 'Hardware validation failed',\n    Cordon == 'Cordoned', 'Cordoned',\n    'Healthy')\n| summarize Machines = count() by ['Power state'] = Power",
+        "size": 3,
+        "queryType": 1,
+        "resourceType": "microsoft.resourcegraph/resources",
+        "crossComponentResources": [
+          "{Subscription}"
+        ],
+        "visualization": "piechart",
+        "title": "Power state"
+      },
+      "name": "power-pie",
+      "customWidth": "33"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| extend rackId = tostring(properties.rackId)\n| where 'all' in ({Rack}) or rackId in~ ({Rack})\n| extend\n    Rack = tostring(split(rackId, '/')[-1]),\n    Slot = toint(properties.rackSlot),\n    MachineName = tostring(properties.machineName),\n    Power = tostring(properties.powerState),\n    Ready = tostring(properties.readyState),\n    Cordon = tostring(properties.cordonStatus),\n    Detailed = tostring(properties.detailedStatus),\n    Message = tostring(properties.detailedStatusMessage),\n    HwValidation = tostring(properties.hardwareValidationStatus.result),\n    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),\n    Roles = tostring(properties.machineRoles),\n    KubernetesNode = tostring(properties.kubernetesNodeName),\n    Serial = tostring(properties.serialNumber),\n    Version = tostring(properties.machineClusterVersion)\n| extend Status = case(\n    Power == 'Off', 'Powered off',\n    Detailed == 'Error', 'Error',\n    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,\n    Ready != 'True', 'Not ready',\n    HwValidation == 'Fail', 'Hardware validation failed',\n    Cordon == 'Cordoned', 'Cordoned',\n    'Healthy')\n| summarize Machines = count() by ['Cordon status'] = Cordon",
+        "size": 3,
+        "queryType": 1,
+        "resourceType": "microsoft.resourcegraph/resources",
+        "crossComponentResources": [
+          "{Subscription}"
+        ],
+        "visualization": "piechart",
+        "title": "Cordon status"
+      },
+      "name": "cordon-pie",
+      "customWidth": "33"
+    },
+    {
+      "type": 3,
+      "content": {
+        "version": "KqlItem/1.0",
+        "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| extend rackId = tostring(properties.rackId)\n| where 'all' in ({Rack}) or rackId in~ ({Rack})\n| extend\n    Rack = tostring(split(rackId, '/')[-1]),\n    Slot = toint(properties.rackSlot),\n    MachineName = tostring(properties.machineName),\n    Power = tostring(properties.powerState),\n    Ready = tostring(properties.readyState),\n    Cordon = tostring(properties.cordonStatus),\n    Detailed = tostring(properties.detailedStatus),\n    Message = tostring(properties.detailedStatusMessage),\n    HwValidation = tostring(properties.hardwareValidationStatus.result),\n    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),\n    Roles = tostring(properties.machineRoles),\n    KubernetesNode = tostring(properties.kubernetesNodeName),\n    Serial = tostring(properties.serialNumber),\n    Version = tostring(properties.machineClusterVersion)\n| extend Status = case(\n    Power == 'Off', 'Powered off',\n    Detailed == 'Error', 'Error',\n    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,\n    Ready != 'True', 'Not ready',\n    HwValidation == 'Fail', 'Hardware validation failed',\n    Cordon == 'Cordoned', 'Cordoned',\n    'Healthy')\n| summarize Machines = count() by ['Detailed status'] = Detailed",
+        "size": 3,
+        "queryType": 1,
+        "resourceType": "microsoft.resourcegraph/resources",
+        "crossComponentResources": [
+          "{Subscription}"
+        ],
+        "visualization": "piechart",
+        "title": "Detailed status"
+      },
+      "name": "detailed-pie",
+      "customWidth": "33"
+    },
+    {
+      "type": 1,
+      "content": {
+        "json": "### Power telemetry\n`IdracPowerOn` is 1 while the server reports power on. A minimum of 0 means the machine was off at some point in the range, even if it is on again now."
+      },
+      "name": "down-header"
+    },
+    {
+      "type": 10,
+      "content": {
+        "chartId": "workbook64c9ec75-57c2-549a-8fe9-30c9d053c477",
+        "version": "MetricsItem/2.0",
+        "size": 0,
+        "chartType": 0,
+        "resourceType": "microsoft.networkcloud/baremetalmachines",
+        "metricScope": 0,
+        "resourceParameter": "BareMetalMachines",
+        "resourceIds": [
+          "{BareMetalMachines}"
+        ],
+        "timeContext": {
+          "durationMs": 0
+        },
+        "timeContextFromParameter": "TimeRange",
+        "metrics": [
+          {
+            "namespace": "microsoft.networkcloud/baremetalmachines",
+            "metric": "microsoft.networkcloud/baremetalmachines--IdracPowerOn",
+            "aggregation": 2,
+            "columnName": "Power on (min)"
+          }
+        ],
+        "title": "Lowest IdracPowerOn in the time range",
+        "showOpenInMe": true,
+        "gridFormatType": 1,
+        "gridSettings": {
+          "formatters": [
+            {
+              "columnMatch": "Subscription",
+              "formatter": 5
+            },
+            {
+              "columnMatch": "Namespace",
+              "formatter": 5
+            },
+            {
+              "columnMatch": "Metric",
+              "formatter": 5
+            },
+            {
+              "columnMatch": "Aggregation",
+              "formatter": 5
+            },
+            {
+              "columnMatch": "Segment Field",
+              "formatter": 5
+            },
+            {
+              "columnMatch": "Name",
+              "formatter": 13,
+              "formatOptions": {
+                "linkTarget": "Resource",
+                "showIcon": true
+              }
+            },
+            {
+              "columnMatch": "Power on (min)",
+              "formatter": 18,
+              "formatOptions": {
+                "thresholdsOptions": "icons",
+                "thresholdsGrid": [
+                  {
+                    "operator": "<",
+                    "thresholdValue": "1",
+                    "representation": "4",
+                    "text": "was off"
+                  },
+                  {
+                    "operator": "Default",
+                    "thresholdValue": null,
+                    "representation": "success",
+                    "text": "on throughout"
+                  }
+                ]
+              }
+            },
+            {
+              "columnMatch": "Timeline",
+              "formatter": 9,
+              "formatOptions": {
+                "palette": "blue"
+              }
+            }
+          ],
+          "filter": true,
+          "labelSettings": [
+            {
+              "columnId": "Name",
+              "label": "Machine"
+            }
+          ]
+        }
+      },
+      "name": "power-grid"
+    },
+    {
+      "type": 1,
+      "content": {
+        "json": "### Inventory"
+      },
+      "name": "inventory-header"
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| extend rackId = tostring(properties.rackId)\n| where 'all' in ({Rack}) or rackId in~ ({Rack})\n| extend\n    Rack = tostring(split(rackId, '/')[-1]),\n    Slot = toint(properties.rackSlot),\n    MachineName = tostring(properties.machineName),\n    Power = tostring(properties.powerState),\n    Ready = tostring(properties.readyState),\n    Cordon = tostring(properties.cordonStatus),\n    Detailed = tostring(properties.detailedStatus),\n    Message = tostring(properties.detailedStatusMessage),\n    HwValidation = tostring(properties.hardwareValidationStatus.result),\n    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),\n    Roles = tostring(properties.machineRoles),\n    KubernetesNode = tostring(properties.kubernetesNodeName),\n    Serial = tostring(properties.serialNumber),\n    Version = tostring(properties.machineClusterVersion)\n| extend Status = case(\n    Power == 'Off', 'Powered off',\n    Detailed == 'Error', 'Error',\n    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,\n    Ready != 'True', 'Not ready',\n    HwValidation == 'Fail', 'Hardware validation failed',\n    Cordon == 'Cordoned', 'Cordoned',\n    'Healthy')\n| project Machine = id, Rack, Slot, Status, Power, Ready, Cordon, ['Detailed status'] = Detailed, Message, ['Hardware validation'] = HwValidation, KubernetesNode, Roles, Serial, Version\n| order by Rack asc, Slot asc",
+              "size": 0,
+              "queryType": 1,
+              "resourceType": "microsoft.resourcegraph/resources",
+              "crossComponentResources": [
+                "{Subscription}"
+              ],
+              "visualization": "table",
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Machine",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Status",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Healthy",
+                          "representation": "success",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Powered off",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Not ready",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Error",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Hardware validation failed",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Provisioning",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Deprovisioning",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Preparing",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Cordoned",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "unknown",
+                          "text": "{0}"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Power",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "On",
+                          "representation": "success",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Off",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "unknown",
+                          "text": "{0}"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Cordon",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Uncordoned",
+                          "representation": "success",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Cordoned",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "unknown",
+                          "text": "{0}"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Ready",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "True",
+                          "representation": "success",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "False",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "unknown",
+                          "text": "{0}"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Hardware validation",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Pass",
+                          "representation": "success",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Fail",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "Blank",
+                          "text": "not run"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "filter": true,
+                "sortBy": [
+                  {
+                    "itemKey": "Rack",
+                    "sortOrder": 1
+                  }
+                ]
+              }
+            },
+            "name": "inventory-grid"
+          }
+        ],
+        "loadType": "explicit",
+        "loadButtonText": "Show every machine"
+      },
+      "name": "inventory"
+    }
+  ],
+  "isLocked": false,
+  "fallbackResourceIds": [
+    "Azure Monitor"
+  ],
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}
