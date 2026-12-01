@@ -50,7 +50,7 @@ jobs:
         # cloud rather than as a test failure here.
         run: |
           pip install pytest
-          pip install openstacksdk azure-identity azure-mgmt-networkcloud
+          pip install openstacksdk azure-identity azure-mgmt-networkcloud cryptography
 
       - name: Run tests
         run: pytest tests/ -q

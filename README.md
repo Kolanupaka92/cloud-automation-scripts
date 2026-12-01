@@ -62,6 +62,9 @@ sanctioned path to a BMM.
 | --- | --- |
 | `nexus_bmm_health.py` | Fleet state per rack, plus a GO/NO-GO on whether a window can start. During maintenance the question isn't whether a machine is healthy, it's whether the rack can spare one. |
 | `nexus_bmm_maintenance.py` | The quarterly cycle: cordon, power off, power on, wait Ready, uncordon, verify. One machine at a time, journalled so it resumes. `--phase shutdown`/`restore` splits it around the hardware team. |
+| `nexus_cert_check.py` | Certificate and credential health: each machine's platform CA, whether automatic rotation is keeping up (and why not), the iDRAC certificate, and any TLS endpoint checked against the platform CA. |
+| `nexus_credential_rotate.py` | Rotate a cluster's platform-managed credentials early, after a suspected leak or an audit finding. Lists what can be rotated; refuses while the cluster is busy. |
+| `nexus_runtime_upgrade.py` | Runtime upgrade, which is how BMMs get patched. Microsoft's preflight thresholds per role and rack, then update-version, progress per rack, and resuming a PauseAfterRack upgrade. |
 | `nexus_disk_network_audit.py` | Control-plane view plus on-machine output via allow-listed read commands. Drives, SMART, filesystems, links, bonds, error counters. |
 | `nexus_quarterly_maintenance.yml` | The whole window: pre-flight, snapshot, shutdown, restore, post-flight. The post-check diffs against the snapshot, so pre-existing findings don't get blamed on the maintenance. |
 | `nexus_k8s_cluster_health.yml` | Nexus Kubernetes correlated with the bare metal under it, so a NotReady node resolves to a rack and slot. |
