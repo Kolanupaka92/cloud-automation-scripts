@@ -65,8 +65,8 @@ sanctioned path to a BMM.
 | `nexus_disk_network_audit.py` | Control-plane view plus on-machine output via allow-listed read commands. Drives, SMART, filesystems, links, bonds, error counters. |
 | `nexus_quarterly_maintenance.yml` | The whole window: pre-flight, snapshot, shutdown, restore, post-flight. The post-check diffs against the snapshot, so pre-existing findings don't get blamed on the maintenance. |
 | `nexus_k8s_cluster_health.yml` | Nexus Kubernetes correlated with the bare metal under it, so a NotReady node resolves to a rack and slot. |
-| `bmm-fleet-health.workbook.json` | Azure Monitor workbook: fleet tiles, rack readiness, node/BMM correlation, power and cordon audit trail. |
-| `bmm_health_signals.kql` | The queries behind it, standalone so they can go into alert rules. |
+| `workbooks/` | Four Azure Monitor workbooks: fleet health, hardware, network (BMM NICs and fabric ports), lifecycle (power, cordon, replace/reimage, audit). |
+| `bmm_health_signals.kql` | Their Resource Graph queries, standalone. |
 
 ## Azure and AKS
 
