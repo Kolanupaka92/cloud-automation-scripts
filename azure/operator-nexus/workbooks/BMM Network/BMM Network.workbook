@@ -1,0 +1,1448 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "content": {
+        "json": "## Operator Nexus: BMM and fabric network\n\n<sub>Author: Sai Kolanupaka</sub>\n\nLink state, flaps, errors and bonds on bare metal machine NICs, and port state on the Network Fabric devices they connect to. All from platform metrics and Resource Graph; no workspace needed."
+      },
+      "name": "header"
+    },
+    {
+      "type": 9,
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "parameters": [
+          {
+            "id": "b64a9e87-ed54-5433-b01a-8b88ab90acb3",
+            "version": "KqlParameterItem/1.0",
+            "name": "Subscription",
+            "type": 6,
+            "isRequired": true,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "value": [
+              "value::all"
+            ],
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "includeAll": false,
+              "showDefault": false
+            }
+          },
+          {
+            "id": "539d0961-8dfc-5d50-86e5-daeb15e0d3c2",
+            "version": "KqlParameterItem/1.0",
+            "name": "Cluster",
+            "label": "Nexus cluster",
+            "type": 5,
+            "isRequired": true,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "resources\n| where type =~ 'microsoft.networkcloud/clusters'\n| project id",
+            "crossComponentResources": [
+              "{Subscription}"
+            ],
+            "value": [
+              "value::all"
+            ],
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "showDefault": false
+            },
+            "queryType": 1,
+            "resourceType": "microsoft.resourcegraph/resources"
+          },
+          {
+            "id": "36f81c19-8af6-5f10-b74e-6d11f1b3314a",
+            "version": "KqlParameterItem/1.0",
+            "name": "Rack",
+            "type": 2,
+            "isRequired": true,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| summarize by value = tostring(properties.rackId)\n| extend label = tostring(split(value, '/')[-1])\n| order by label asc",
+            "crossComponentResources": [
+              "{Subscription}"
+            ],
+            "value": [
+              "value::all"
+            ],
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "selectAllValue": "all",
+              "showDefault": false
+            },
+            "queryType": 1,
+            "resourceType": "microsoft.resourcegraph/resources"
+          },
+          {
+            "id": "0af34e82-0b94-50c2-9edf-49ecb3af98b0",
+            "version": "KqlParameterItem/1.0",
+            "name": "BareMetalMachines",
+            "label": "Machines",
+            "type": 5,
+            "isRequired": true,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| where 'all' in ({Rack}) or tostring(properties.rackId) in~ ({Rack})\n| order by tostring(properties.rackId) asc, toint(properties.rackSlot) asc\n| project id",
+            "crossComponentResources": [
+              "{Subscription}"
+            ],
+            "value": [
+              "value::all"
+            ],
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "showDefault": false
+            },
+            "queryType": 1,
+            "resourceType": "microsoft.resourcegraph/resources"
+          },
+          {
+            "id": "affeb468-e2bc-5cd3-96a7-d9f96bc6e829",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "label": "Time range",
+            "type": 4,
+            "isRequired": true,
+            "value": {
+              "durationMs": 86400000
+            },
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 43200000
+                },
+                {
+                  "durationMs": 86400000
+                },
+                {
+                  "durationMs": 259200000
+                },
+                {
+                  "durationMs": 604800000
+                },
+                {
+                  "durationMs": 1209600000
+                },
+                {
+                  "durationMs": 2592000000
+                }
+              ],
+              "allowCustom": true
+            }
+          },
+          {
+            "id": "09afa448-b044-5805-9b9a-8c251a87ae3a",
+            "version": "KqlParameterItem/1.0",
+            "name": "NetworkDevices",
+            "label": "Fabric devices",
+            "type": 5,
+            "isRequired": false,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "resources\n| where type =~ 'microsoft.managednetworkfabric/networkdevices'\n| order by name asc\n| project id",
+            "crossComponentResources": [
+              "{Subscription}"
+            ],
+            "value": [
+              "value::all"
+            ],
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "showDefault": false
+            },
+            "queryType": 1,
+            "resourceType": "microsoft.resourcegraph/resources"
+          }
+        ],
+        "style": "pills",
+        "queryType": 1,
+        "resourceType": "microsoft.resourcegraph/resources"
+      },
+      "name": "parameters"
+    },
+    {
+      "type": 11,
+      "content": {
+        "version": "LinkItem/1.0",
+        "style": "tabs",
+        "links": [
+          {
+            "id": "beeeded0-3e6e-5ed7-a2fe-aa7203db4880",
+            "cellValue": "selectedTab",
+            "linkTarget": "parameter",
+            "linkLabel": "NIC link state",
+            "subTarget": "nics",
+            "style": "link"
+          },
+          {
+            "id": "c585d602-5aca-515b-a066-61c9493d9d72",
+            "cellValue": "selectedTab",
+            "linkTarget": "parameter",
+            "linkLabel": "NIC errors",
+            "subTarget": "errors",
+            "style": "link"
+          },
+          {
+            "id": "68cfd65d-c858-572b-ab4c-00d5d61cd87b",
+            "cellValue": "selectedTab",
+            "linkTarget": "parameter",
+            "linkLabel": "Bonds",
+            "subTarget": "bonds",
+            "style": "link"
+          },
+          {
+            "id": "becf448c-9c31-5ab4-841b-bfeca3a7ce68",
+            "cellValue": "selectedTab",
+            "linkTarget": "parameter",
+            "linkLabel": "Fabric ports",
+            "subTarget": "ports",
+            "style": "link"
+          },
+          {
+            "id": "fec31579-e9c3-540b-a021-73bca7c80692",
+            "cellValue": "selectedTab",
+            "linkTarget": "parameter",
+            "linkLabel": "Fabric devices",
+            "subTarget": "devices",
+            "style": "link"
+          }
+        ]
+      },
+      "name": "tabs"
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "`NodeNetworkStatus` is 1 while an interface's operstate is up. A minimum of **0** means the link was down at some point in the range. The inventory below is the platform's last recorded link status."
+            },
+            "name": "nics-text"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbook6627cb55-c7bd-529f-b090-77834c2a06d4",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 0,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--NodeNetworkStatus",
+                  "aggregation": 2,
+                  "splitBy": "Device",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50,
+                  "columnName": "Link (min)"
+                }
+              ],
+              "title": "Lowest link state per interface",
+              "showOpenInMe": true,
+              "gridFormatType": 1,
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Subscription",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Namespace",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Metric",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Aggregation",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Segment Field",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Name",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Link (min)",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "<",
+                          "thresholdValue": "1",
+                          "representation": "4",
+                          "text": "was down"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "success",
+                          "text": "up throughout"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Timeline",
+                    "formatter": 9,
+                    "formatOptions": {
+                      "palette": "blue"
+                    }
+                  }
+                ],
+                "filter": true,
+                "labelSettings": [
+                  {
+                    "columnId": "Name",
+                    "label": "Machine"
+                  },
+                  {
+                    "columnId": "Segment",
+                    "label": "Interface"
+                  }
+                ]
+              }
+            },
+            "name": "nic-down"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbook96072055-2c5b-56f7-b914-74f097d71cca",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 2,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--NodeNetworkCarrierChanges",
+                  "aggregation": 3,
+                  "splitBy": "Device",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50
+                }
+              ],
+              "title": "Carrier changes per interface (a rising line is a flapping link)",
+              "showOpenInMe": true
+            },
+            "name": "carrier"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| extend rackId = tostring(properties.rackId)\n| where 'all' in ({Rack}) or rackId in~ ({Rack})\n| extend\n    Rack = tostring(split(rackId, '/')[-1]),\n    Slot = toint(properties.rackSlot),\n    MachineName = tostring(properties.machineName),\n    Power = tostring(properties.powerState),\n    Ready = tostring(properties.readyState),\n    Cordon = tostring(properties.cordonStatus),\n    Detailed = tostring(properties.detailedStatus),\n    Message = tostring(properties.detailedStatusMessage),\n    HwValidation = tostring(properties.hardwareValidationStatus.result),\n    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),\n    Roles = tostring(properties.machineRoles),\n    KubernetesNode = tostring(properties.kubernetesNodeName),\n    Serial = tostring(properties.serialNumber),\n    Version = tostring(properties.machineClusterVersion)\n| extend Status = case(\n    Power == 'Off', 'Powered off',\n    Detailed == 'Error', 'Error',\n    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,\n    Ready != 'True', 'Not ready',\n    HwValidation == 'Fail', 'Hardware validation failed',\n    Cordon == 'Cordoned', 'Cordoned',\n    'Healthy')\n| mv-expand nic = properties.hardwareInventory.interfaces\n| extend Interface = tostring(nic.name), Link = tostring(nic.linkStatus),\n         MAC = tostring(nic.macAddress)\n| where Link !~ 'Up'\n| project Machine = id, Rack, Slot, Interface, Link, MAC, Status\n| order by Rack asc, Slot asc, Interface asc",
+              "size": 0,
+              "queryType": 1,
+              "resourceType": "microsoft.resourcegraph/resources",
+              "crossComponentResources": [
+                "{Subscription}"
+              ],
+              "visualization": "table",
+              "title": "Interfaces not Up in the hardware inventory",
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Machine",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Status",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Healthy",
+                          "representation": "success",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Powered off",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Not ready",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Error",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Hardware validation failed",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Provisioning",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Deprovisioning",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Preparing",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Cordoned",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "unknown",
+                          "text": "{0}"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Link",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "is Empty",
+                          "thresholdValue": null,
+                          "representation": "Blank",
+                          "text": "unknown"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "4",
+                          "text": "{0}"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "filter": true
+              },
+              "noDataMessage": "Every inventoried interface reports Up.",
+              "noDataMessageStyle": 3
+            },
+            "name": "inventory-links"
+          }
+        ]
+      },
+      "name": "nics",
+      "conditionalVisibility": {
+        "parameterName": "selectedTab",
+        "comparison": "isEqualTo",
+        "value": "nics"
+      }
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "These are cumulative counters: a line that climbs is an interface taking errors now, a flat line is history."
+            },
+            "name": "errors-text"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbook693eb9f5-2609-52fe-ae83-156fd70df57e",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 2,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--NcNodeNetworkReceiveErrsTotal",
+                  "aggregation": 3,
+                  "splitBy": "Interface Name",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50
+                }
+              ],
+              "title": "Receive errors",
+              "showOpenInMe": true
+            },
+            "name": "rx-errs",
+            "customWidth": "50"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbook7377f8ae-9dc4-58eb-a9ec-244d00b5b632",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 2,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--NcNodeNetworkTransmitErrsTotal",
+                  "aggregation": 3,
+                  "splitBy": "Interface Name",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50
+                }
+              ],
+              "title": "Transmit errors",
+              "showOpenInMe": true
+            },
+            "name": "tx-errs",
+            "customWidth": "50"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbookc76e79e1-a6f2-5e6f-8e02-52dfa0c2cb04",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 2,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--MellanoxRxCrcErrorsPhy",
+                  "aggregation": 3,
+                  "splitBy": "Interface Name",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50
+                }
+              ],
+              "title": "Mellanox CRC errors",
+              "showOpenInMe": true
+            },
+            "name": "crc",
+            "customWidth": "50"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbook47bd2683-e6b3-52be-b4e5-ea1e529c9aab",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 2,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--MellanoxEffectivePhysicalErrors",
+                  "aggregation": 3,
+                  "splitBy": "Interface Name",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50
+                }
+              ],
+              "title": "Mellanox effective physical errors",
+              "showOpenInMe": true
+            },
+            "name": "phy",
+            "customWidth": "50"
+          }
+        ]
+      },
+      "name": "errors",
+      "conditionalVisibility": {
+        "parameterName": "selectedTab",
+        "comparison": "isEqualTo",
+        "value": "errors"
+      }
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "`NodeBondingActive` counts the active members of each bond. A drop means the bond is running degraded on fewer links."
+            },
+            "name": "bonds-text"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbook32063e41-c4e0-57f2-bf95-98453f62a6a7",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 0,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--NodeBondingActive",
+                  "aggregation": 2,
+                  "splitBy": "Master",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50,
+                  "columnName": "Active (min)"
+                }
+              ],
+              "title": "Fewest active bond members in range",
+              "showOpenInMe": true,
+              "gridFormatType": 1,
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Subscription",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Namespace",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Metric",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Aggregation",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Segment Field",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Name",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Active (min)",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "<",
+                          "thresholdValue": "1",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "<",
+                          "thresholdValue": "2",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "success",
+                          "text": "{0}"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Timeline",
+                    "formatter": 9,
+                    "formatOptions": {
+                      "palette": "blue"
+                    }
+                  }
+                ],
+                "filter": true,
+                "labelSettings": [
+                  {
+                    "columnId": "Name",
+                    "label": "Machine"
+                  },
+                  {
+                    "columnId": "Segment",
+                    "label": "Bond"
+                  }
+                ]
+              }
+            },
+            "name": "bond-active"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbookc268ad9b-6237-5f05-b6bf-e26f67c1f5b6",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 0,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--NodeBondingAggregateIdMismatch",
+                  "aggregation": 3,
+                  "splitBy": "Interface",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50,
+                  "columnName": "Mismatch"
+                }
+              ],
+              "title": "LACP aggregator ID mismatches",
+              "showOpenInMe": true,
+              "gridFormatType": 1,
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Subscription",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Namespace",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Metric",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Aggregation",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Segment Field",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Name",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Mismatch",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": ">",
+                          "thresholdValue": "0",
+                          "representation": "4",
+                          "text": "mismatch"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "success",
+                          "text": "ok"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Timeline",
+                    "formatter": 9,
+                    "formatOptions": {
+                      "palette": "blue"
+                    }
+                  }
+                ],
+                "filter": true,
+                "labelSettings": [
+                  {
+                    "columnId": "Name",
+                    "label": "Machine"
+                  },
+                  {
+                    "columnId": "Segment",
+                    "label": "Interface"
+                  }
+                ]
+              }
+            },
+            "name": "bond-agg"
+          }
+        ]
+      },
+      "name": "bonds",
+      "conditionalVisibility": {
+        "parameterName": "selectedTab",
+        "comparison": "isEqualTo",
+        "value": "bonds"
+      }
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "`InterfaceOperStatus` on a fabric device is **0 when up** (the opposite of the BMM metric): 1 down, 2 lower layer down, 3 testing, 4 unknown, 5 dormant, 6 not present. The maximum shows the worst state each port reached in the range."
+            },
+            "name": "ports-text"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbookc7dc5ba8-7995-5b39-9315-f4cd01cf30cb",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 0,
+              "resourceType": "microsoft.managednetworkfabric/networkdevices",
+              "metricScope": 0,
+              "resourceParameter": "NetworkDevices",
+              "resourceIds": [
+                "{NetworkDevices}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.managednetworkfabric/networkdevices",
+                  "metric": "microsoft.managednetworkfabric/networkdevices--InterfaceOperStatus",
+                  "aggregation": 3,
+                  "splitBy": "InterfaceName",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50,
+                  "columnName": "State"
+                }
+              ],
+              "title": "Worst operational state per port",
+              "showOpenInMe": true,
+              "gridFormatType": 1,
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Subscription",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Namespace",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Metric",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Aggregation",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Segment Field",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Name",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "State",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "0",
+                          "representation": "success",
+                          "text": "up"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "1",
+                          "representation": "4",
+                          "text": "down"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "2",
+                          "representation": "4",
+                          "text": "lower layer down"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "3",
+                          "representation": "2",
+                          "text": "testing"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "5",
+                          "representation": "2",
+                          "text": "dormant"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "6",
+                          "representation": "Blank",
+                          "text": "not present"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "unknown",
+                          "text": "unknown"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Timeline",
+                    "formatter": 9,
+                    "formatOptions": {
+                      "palette": "blue"
+                    }
+                  }
+                ],
+                "filter": true,
+                "labelSettings": [
+                  {
+                    "columnId": "Name",
+                    "label": "Machine"
+                  },
+                  {
+                    "columnId": "Segment",
+                    "label": "Port"
+                  }
+                ]
+              }
+            },
+            "name": "port-state"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbookd1fdce2b-6df3-5281-9375-c6e9d1e7daa9",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 2,
+              "resourceType": "microsoft.managednetworkfabric/networkdevices",
+              "metricScope": 0,
+              "resourceParameter": "NetworkDevices",
+              "resourceIds": [
+                "{NetworkDevices}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.managednetworkfabric/networkdevices",
+                  "metric": "microsoft.managednetworkfabric/networkdevices--IfEthInCrcErrors",
+                  "aggregation": 3,
+                  "splitBy": "InterfaceName",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50
+                }
+              ],
+              "title": "CRC errors per port",
+              "showOpenInMe": true
+            },
+            "name": "port-crc",
+            "customWidth": "50"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbookca684966-dac7-5dd9-96ec-057cbf2de693",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 2,
+              "resourceType": "microsoft.managednetworkfabric/networkdevices",
+              "metricScope": 0,
+              "resourceParameter": "NetworkDevices",
+              "resourceIds": [
+                "{NetworkDevices}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.managednetworkfabric/networkdevices",
+                  "metric": "microsoft.managednetworkfabric/networkdevices--IfInErrors",
+                  "aggregation": 3,
+                  "splitBy": "InterfaceName",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50
+                }
+              ],
+              "title": "Input errors per port",
+              "showOpenInMe": true
+            },
+            "name": "port-errors",
+            "customWidth": "50"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbook92ffb08a-8f60-5126-b711-39acbed79a2d",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 2,
+              "resourceType": "microsoft.managednetworkfabric/networkdevices",
+              "metricScope": 0,
+              "resourceParameter": "NetworkDevices",
+              "resourceIds": [
+                "{NetworkDevices}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.managednetworkfabric/networkdevices",
+                  "metric": "microsoft.managednetworkfabric/networkdevices--IfInDiscards",
+                  "aggregation": 3,
+                  "splitBy": "InterfaceName",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50
+                }
+              ],
+              "title": "Input discards per port",
+              "showOpenInMe": true
+            },
+            "name": "port-discards",
+            "customWidth": "50"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbookaf29d0c5-ca16-58b5-8c57-01eebadd630d",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 0,
+              "resourceType": "microsoft.managednetworkfabric/networkdevices",
+              "metricScope": 0,
+              "resourceParameter": "NetworkDevices",
+              "resourceIds": [
+                "{NetworkDevices}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.managednetworkfabric/networkdevices",
+                  "metric": "microsoft.managednetworkfabric/networkdevices--LaneFaultRxLos",
+                  "aggregation": 3,
+                  "splitBy": "ComponentName",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50,
+                  "columnName": "Fault"
+                }
+              ],
+              "title": "Optics receive loss of signal (1 = fault)",
+              "showOpenInMe": true,
+              "gridFormatType": 1,
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Subscription",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Namespace",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Metric",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Aggregation",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Segment Field",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Name",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Fault",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": ">",
+                          "thresholdValue": "0",
+                          "representation": "4",
+                          "text": "loss of signal"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "success",
+                          "text": "ok"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Timeline",
+                    "formatter": 9,
+                    "formatOptions": {
+                      "palette": "blue"
+                    }
+                  }
+                ],
+                "filter": true,
+                "labelSettings": [
+                  {
+                    "columnId": "Name",
+                    "label": "Machine"
+                  },
+                  {
+                    "columnId": "Segment",
+                    "label": "Transceiver"
+                  }
+                ]
+              }
+            },
+            "name": "lane-los",
+            "customWidth": "50"
+          }
+        ]
+      },
+      "name": "ports",
+      "conditionalVisibility": {
+        "parameterName": "selectedTab",
+        "comparison": "isEqualTo",
+        "value": "ports"
+      }
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "`DeviceConnectivityState`: 1 up, 2 degraded, 3 down. `DeviceOperationalState`: 1 healthy, 2 warning, 3 critical."
+            },
+            "name": "devices-text"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbooka6a9c6f1-9a78-53df-bda8-2d50490bd708",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 0,
+              "resourceType": "microsoft.managednetworkfabric/networkdevices",
+              "metricScope": 0,
+              "resourceParameter": "NetworkDevices",
+              "resourceIds": [
+                "{NetworkDevices}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.managednetworkfabric/networkdevices",
+                  "metric": "microsoft.managednetworkfabric/networkdevices--DeviceConnectivityState",
+                  "aggregation": 3,
+                  "columnName": "Connectivity"
+                },
+                {
+                  "namespace": "microsoft.managednetworkfabric/networkdevices",
+                  "metric": "microsoft.managednetworkfabric/networkdevices--DeviceOperationalState",
+                  "aggregation": 3,
+                  "columnName": "Operational"
+                }
+              ],
+              "title": "Worst device state in range",
+              "showOpenInMe": true,
+              "gridFormatType": 1,
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Subscription",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Namespace",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Metric",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Aggregation",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Segment Field",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Name",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Connectivity",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "1",
+                          "representation": "success",
+                          "text": "up"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "2",
+                          "representation": "2",
+                          "text": "degraded"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "3",
+                          "representation": "4",
+                          "text": "down"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "unknown",
+                          "text": "{0}"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Timeline",
+                    "formatter": 9,
+                    "formatOptions": {
+                      "palette": "blue"
+                    }
+                  },
+                  {
+                    "columnMatch": "Operational",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "1",
+                          "representation": "success",
+                          "text": "healthy"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "2",
+                          "representation": "2",
+                          "text": "warning"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "3",
+                          "representation": "4",
+                          "text": "critical"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "unknown",
+                          "text": "{0}"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "filter": true,
+                "labelSettings": [
+                  {
+                    "columnId": "Name",
+                    "label": "Device"
+                  }
+                ]
+              }
+            },
+            "name": "device-state"
+          }
+        ]
+      },
+      "name": "devices",
+      "conditionalVisibility": {
+        "parameterName": "selectedTab",
+        "comparison": "isEqualTo",
+        "value": "devices"
+      }
+    }
+  ],
+  "isLocked": false,
+  "fallbackResourceIds": [
+    "Azure Monitor"
+  ],
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}

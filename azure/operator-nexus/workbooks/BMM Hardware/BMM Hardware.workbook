@@ -1,0 +1,1369 @@
+{
+  "version": "Notebook/1.0",
+  "items": [
+    {
+      "type": 1,
+      "content": {
+        "json": "## Operator Nexus: BMM hardware\n\n<sub>Author: Sai Kolanupaka</sub>\n\nAlerts, hardware validation, sensors, power supplies and disks for bare metal machines. Sensor data comes from platform metrics on each BMM; no workspace needed."
+      },
+      "name": "header"
+    },
+    {
+      "type": 9,
+      "content": {
+        "version": "KqlParameterItem/1.0",
+        "parameters": [
+          {
+            "id": "b64a9e87-ed54-5433-b01a-8b88ab90acb3",
+            "version": "KqlParameterItem/1.0",
+            "name": "Subscription",
+            "type": 6,
+            "isRequired": true,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "value": [
+              "value::all"
+            ],
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "includeAll": false,
+              "showDefault": false
+            }
+          },
+          {
+            "id": "539d0961-8dfc-5d50-86e5-daeb15e0d3c2",
+            "version": "KqlParameterItem/1.0",
+            "name": "Cluster",
+            "label": "Nexus cluster",
+            "type": 5,
+            "isRequired": true,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "resources\n| where type =~ 'microsoft.networkcloud/clusters'\n| project id",
+            "crossComponentResources": [
+              "{Subscription}"
+            ],
+            "value": [
+              "value::all"
+            ],
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "showDefault": false
+            },
+            "queryType": 1,
+            "resourceType": "microsoft.resourcegraph/resources"
+          },
+          {
+            "id": "36f81c19-8af6-5f10-b74e-6d11f1b3314a",
+            "version": "KqlParameterItem/1.0",
+            "name": "Rack",
+            "type": 2,
+            "isRequired": true,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| summarize by value = tostring(properties.rackId)\n| extend label = tostring(split(value, '/')[-1])\n| order by label asc",
+            "crossComponentResources": [
+              "{Subscription}"
+            ],
+            "value": [
+              "value::all"
+            ],
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "selectAllValue": "all",
+              "showDefault": false
+            },
+            "queryType": 1,
+            "resourceType": "microsoft.resourcegraph/resources"
+          },
+          {
+            "id": "0af34e82-0b94-50c2-9edf-49ecb3af98b0",
+            "version": "KqlParameterItem/1.0",
+            "name": "BareMetalMachines",
+            "label": "Machines",
+            "type": 5,
+            "isRequired": true,
+            "multiSelect": true,
+            "quote": "'",
+            "delimiter": ",",
+            "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| where 'all' in ({Rack}) or tostring(properties.rackId) in~ ({Rack})\n| order by tostring(properties.rackId) asc, toint(properties.rackSlot) asc\n| project id",
+            "crossComponentResources": [
+              "{Subscription}"
+            ],
+            "value": [
+              "value::all"
+            ],
+            "typeSettings": {
+              "additionalResourceOptions": [
+                "value::all"
+              ],
+              "showDefault": false
+            },
+            "queryType": 1,
+            "resourceType": "microsoft.resourcegraph/resources"
+          },
+          {
+            "id": "affeb468-e2bc-5cd3-96a7-d9f96bc6e829",
+            "version": "KqlParameterItem/1.0",
+            "name": "TimeRange",
+            "label": "Time range",
+            "type": 4,
+            "isRequired": true,
+            "value": {
+              "durationMs": 86400000
+            },
+            "typeSettings": {
+              "selectableValues": [
+                {
+                  "durationMs": 3600000
+                },
+                {
+                  "durationMs": 14400000
+                },
+                {
+                  "durationMs": 43200000
+                },
+                {
+                  "durationMs": 86400000
+                },
+                {
+                  "durationMs": 259200000
+                },
+                {
+                  "durationMs": 604800000
+                },
+                {
+                  "durationMs": 1209600000
+                },
+                {
+                  "durationMs": 2592000000
+                }
+              ],
+              "allowCustom": true
+            }
+          }
+        ],
+        "style": "pills",
+        "queryType": 1,
+        "resourceType": "microsoft.resourcegraph/resources"
+      },
+      "name": "parameters"
+    },
+    {
+      "type": 11,
+      "content": {
+        "version": "LinkItem/1.0",
+        "style": "tabs",
+        "links": [
+          {
+            "id": "20001a98-659c-5148-956f-9d852d9608e8",
+            "cellValue": "selectedTab",
+            "linkTarget": "parameter",
+            "linkLabel": "Alerts",
+            "subTarget": "alerts",
+            "style": "link"
+          },
+          {
+            "id": "fbf88add-b1e9-5bda-8523-dc9cfb6787e1",
+            "cellValue": "selectedTab",
+            "linkTarget": "parameter",
+            "linkLabel": "Validation",
+            "subTarget": "validation",
+            "style": "link"
+          },
+          {
+            "id": "d90ccfd6-43d4-531a-a462-60d1bf12cb54",
+            "cellValue": "selectedTab",
+            "linkTarget": "parameter",
+            "linkLabel": "Temperature",
+            "subTarget": "temperature",
+            "style": "link"
+          },
+          {
+            "id": "ecece677-add5-5444-84ff-72a27e96e70e",
+            "cellValue": "selectedTab",
+            "linkTarget": "parameter",
+            "linkLabel": "Power supplies",
+            "subTarget": "psu",
+            "style": "link"
+          },
+          {
+            "id": "adaad762-b3f0-5eb7-937c-3ec918001f30",
+            "cellValue": "selectedTab",
+            "linkTarget": "parameter",
+            "linkLabel": "Disks and filesystems",
+            "subTarget": "disks",
+            "style": "link"
+          }
+        ]
+      },
+      "name": "tabs"
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "Azure Monitor alerts fired against the selected machines in the time range. **Category** is inferred from the alert rule name and description, so name your rules accordingly (for example *BMM inlet temperature*, *BMM NIC down*)."
+            },
+            "name": "alerts-text"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "alertsmanagementresources\n| where type =~ 'microsoft.alertsmanagement/alerts'\n| extend Target = tostring(properties.essentials.targetResource),\n         FiredAt = todatetime(properties.essentials.startDateTime),\n         Severity = tostring(properties.essentials.severity),\n         Condition = tostring(properties.essentials.monitorCondition)\n| where Target in~ ({BareMetalMachines}) and FiredAt >= todatetime('{TimeRange:start}')\n| summarize Alerts = count() by Severity\n| order by Severity asc",
+              "size": 4,
+              "queryType": 1,
+              "resourceType": "microsoft.resourcegraph/resources",
+              "crossComponentResources": [
+                "{Subscription}"
+              ],
+              "visualization": "tiles",
+              "tileSettings": {
+                "titleContent": {
+                  "columnMatch": "Severity",
+                  "formatter": 1
+                },
+                "leftContent": {
+                  "columnMatch": "Alerts",
+                  "formatter": 12,
+                  "formatOptions": {
+                    "palette": "redBright"
+                  }
+                },
+                "showBorder": true
+              },
+              "noDataMessage": "No alerts fired against these machines in the time range.",
+              "noDataMessageStyle": 3
+            },
+            "name": "alert-tiles"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "alertsmanagementresources\n| where type =~ 'microsoft.alertsmanagement/alerts'\n| extend Target = tostring(properties.essentials.targetResource),\n         FiredAt = todatetime(properties.essentials.startDateTime),\n         Severity = tostring(properties.essentials.severity),\n         Condition = tostring(properties.essentials.monitorCondition),\n         State = tostring(properties.essentials.alertState),\n         Rule = tostring(split(tostring(properties.essentials.alertRule), '/')[-1]),\n         Description = tostring(properties.essentials.description)\n| where Target in~ ({BareMetalMachines}) and FiredAt >= todatetime('{TimeRange:start}')\n| extend Text = tolower(strcat(Rule, ' ', Description))\n| extend Category = case(\n    Text contains 'temp' or Text contains 'thermal' or Text contains 'fan' or Text contains 'psu' or Text contains 'power' or Text contains 'idrac' or Text contains 'hardware' or Text contains 'sensor' or Text contains 'disk' or Text contains 'filesystem' or Text contains 'smart' or Text contains 'memory' or Text contains 'dimm', 'Hardware',\n    Text contains 'network' or Text contains 'nic' or Text contains 'link' or Text contains 'carrier' or Text contains 'interface' or Text contains 'port' or Text contains 'bond' or Text contains 'crc', 'Network',\n    'Other')\n| project FiredAt, Severity, Condition, State, Category, Machine = Target, Rule, Description\n| order by FiredAt desc",
+              "size": 0,
+              "queryType": 1,
+              "resourceType": "microsoft.resourcegraph/resources",
+              "crossComponentResources": [
+                "{Subscription}"
+              ],
+              "visualization": "table",
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Machine",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Condition",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Fired",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "success",
+                          "text": "{0}"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Severity",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Sev0",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Sev1",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Sev2",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "Blank",
+                          "text": "{0}"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "filter": true
+              }
+            },
+            "name": "alert-grid"
+          }
+        ]
+      },
+      "name": "alerts",
+      "conditionalVisibility": {
+        "parameterName": "selectedTab",
+        "comparison": "isEqualTo",
+        "value": "alerts"
+      }
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "Hardware validation runs when a machine is deployed or replaced. A **Fail**, or a machine left in **Error**, is the usual signal that it needs a hardware replacement."
+            },
+            "name": "validation-text"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| extend rackId = tostring(properties.rackId)\n| where 'all' in ({Rack}) or rackId in~ ({Rack})\n| extend\n    Rack = tostring(split(rackId, '/')[-1]),\n    Slot = toint(properties.rackSlot),\n    MachineName = tostring(properties.machineName),\n    Power = tostring(properties.powerState),\n    Ready = tostring(properties.readyState),\n    Cordon = tostring(properties.cordonStatus),\n    Detailed = tostring(properties.detailedStatus),\n    Message = tostring(properties.detailedStatusMessage),\n    HwValidation = tostring(properties.hardwareValidationStatus.result),\n    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),\n    Roles = tostring(properties.machineRoles),\n    KubernetesNode = tostring(properties.kubernetesNodeName),\n    Serial = tostring(properties.serialNumber),\n    Version = tostring(properties.machineClusterVersion)\n| extend Status = case(\n    Power == 'Off', 'Powered off',\n    Detailed == 'Error', 'Error',\n    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,\n    Ready != 'True', 'Not ready',\n    HwValidation == 'Fail', 'Hardware validation failed',\n    Cordon == 'Cordoned', 'Cordoned',\n    'Healthy')\n| summarize Machines = count() by Result = iff(isempty(HwValidation), 'Not run', HwValidation)",
+              "size": 4,
+              "queryType": 1,
+              "resourceType": "microsoft.resourcegraph/resources",
+              "crossComponentResources": [
+                "{Subscription}"
+              ],
+              "visualization": "tiles",
+              "tileSettings": {
+                "titleContent": {
+                  "columnMatch": "Result",
+                  "formatter": 1
+                },
+                "leftContent": {
+                  "columnMatch": "Machines",
+                  "formatter": 12,
+                  "formatOptions": {
+                    "palette": "auto"
+                  }
+                },
+                "showBorder": true
+              }
+            },
+            "name": "validation-tiles"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| extend rackId = tostring(properties.rackId)\n| where 'all' in ({Rack}) or rackId in~ ({Rack})\n| extend\n    Rack = tostring(split(rackId, '/')[-1]),\n    Slot = toint(properties.rackSlot),\n    MachineName = tostring(properties.machineName),\n    Power = tostring(properties.powerState),\n    Ready = tostring(properties.readyState),\n    Cordon = tostring(properties.cordonStatus),\n    Detailed = tostring(properties.detailedStatus),\n    Message = tostring(properties.detailedStatusMessage),\n    HwValidation = tostring(properties.hardwareValidationStatus.result),\n    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),\n    Roles = tostring(properties.machineRoles),\n    KubernetesNode = tostring(properties.kubernetesNodeName),\n    Serial = tostring(properties.serialNumber),\n    Version = tostring(properties.machineClusterVersion)\n| extend Status = case(\n    Power == 'Off', 'Powered off',\n    Detailed == 'Error', 'Error',\n    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,\n    Ready != 'True', 'Not ready',\n    HwValidation == 'Fail', 'Hardware validation failed',\n    Cordon == 'Cordoned', 'Cordoned',\n    'Healthy')\n| where HwValidation == 'Fail' or Detailed == 'Error'\n| project Machine = id, Rack, Slot, Status, ['Hardware validation'] = HwValidation,\n    ['Validated at'] = HwValidatedAt, ['Detailed status'] = Detailed, Message, Serial\n| order by Rack asc, Slot asc",
+              "size": 0,
+              "queryType": 1,
+              "resourceType": "microsoft.resourcegraph/resources",
+              "crossComponentResources": [
+                "{Subscription}"
+              ],
+              "visualization": "table",
+              "title": "Replacement candidates",
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Machine",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Status",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Healthy",
+                          "representation": "success",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Powered off",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Not ready",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Error",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Hardware validation failed",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Provisioning",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Deprovisioning",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Preparing",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Cordoned",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "unknown",
+                          "text": "{0}"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Hardware validation",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Pass",
+                          "representation": "success",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Fail",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "Blank",
+                          "text": "not run"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "filter": true
+              },
+              "noDataMessage": "No machine has failed validation or is in Error.",
+              "noDataMessageStyle": 3
+            },
+            "name": "replacement-candidates"
+          },
+          {
+            "type": 3,
+            "content": {
+              "version": "KqlItem/1.0",
+              "query": "resources\n| where type =~ 'microsoft.networkcloud/baremetalmachines'\n| where tostring(properties.clusterId) in~ ({Cluster})\n| extend rackId = tostring(properties.rackId)\n| where 'all' in ({Rack}) or rackId in~ ({Rack})\n| extend\n    Rack = tostring(split(rackId, '/')[-1]),\n    Slot = toint(properties.rackSlot),\n    MachineName = tostring(properties.machineName),\n    Power = tostring(properties.powerState),\n    Ready = tostring(properties.readyState),\n    Cordon = tostring(properties.cordonStatus),\n    Detailed = tostring(properties.detailedStatus),\n    Message = tostring(properties.detailedStatusMessage),\n    HwValidation = tostring(properties.hardwareValidationStatus.result),\n    HwValidatedAt = todatetime(properties.hardwareValidationStatus.lastValidationTime),\n    Roles = tostring(properties.machineRoles),\n    KubernetesNode = tostring(properties.kubernetesNodeName),\n    Serial = tostring(properties.serialNumber),\n    Version = tostring(properties.machineClusterVersion)\n| extend Status = case(\n    Power == 'Off', 'Powered off',\n    Detailed == 'Error', 'Error',\n    Detailed in ('Provisioning', 'Deprovisioning', 'Preparing'), Detailed,\n    Ready != 'True', 'Not ready',\n    HwValidation == 'Fail', 'Hardware validation failed',\n    Cordon == 'Cordoned', 'Cordoned',\n    'Healthy')\n| project Machine = id, Rack, Slot, ['Hardware validation'] = HwValidation,\n    ['Validated at'] = HwValidatedAt, Status, Serial\n| order by ['Validated at'] asc",
+              "size": 0,
+              "queryType": 1,
+              "resourceType": "microsoft.resourcegraph/resources",
+              "crossComponentResources": [
+                "{Subscription}"
+              ],
+              "visualization": "table",
+              "title": "Last validation per machine",
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Machine",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Status",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Healthy",
+                          "representation": "success",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Powered off",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Not ready",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Error",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Hardware validation failed",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Provisioning",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Deprovisioning",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Preparing",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Cordoned",
+                          "representation": "2",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "unknown",
+                          "text": "{0}"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Hardware validation",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Pass",
+                          "representation": "success",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "==",
+                          "thresholdValue": "Fail",
+                          "representation": "4",
+                          "text": "{0}"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "Blank",
+                          "text": "not run"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "filter": true
+              }
+            },
+            "name": "validation-grid"
+          }
+        ]
+      },
+      "name": "validation",
+      "conditionalVisibility": {
+        "parameterName": "selectedTab",
+        "comparison": "isEqualTo",
+        "value": "validation"
+      }
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbookbd59f733-c579-5e34-a567-e0abf9643773",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 2,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--HostInletTemp",
+                  "aggregation": 3
+                }
+              ],
+              "title": "Inlet temperature (max)",
+              "showOpenInMe": true
+            },
+            "name": "inlet-temp"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbook39cfa1c2-5379-51a7-ad14-403f1a9b5631",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 0,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--IdracSensorsTemperature",
+                  "aggregation": 3,
+                  "splitBy": "Name",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50,
+                  "columnName": "Max"
+                }
+              ],
+              "title": "Hottest iDRAC sensors (max in range)",
+              "showOpenInMe": true,
+              "gridFormatType": 1,
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Subscription",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Namespace",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Metric",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Aggregation",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Segment Field",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Name",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Max",
+                    "formatter": 8,
+                    "formatOptions": {
+                      "min": 20,
+                      "max": 90,
+                      "palette": "greenRed"
+                    }
+                  },
+                  {
+                    "columnMatch": "Timeline",
+                    "formatter": 9,
+                    "formatOptions": {
+                      "palette": "blue"
+                    }
+                  }
+                ],
+                "filter": true,
+                "labelSettings": [
+                  {
+                    "columnId": "Name",
+                    "label": "Machine"
+                  },
+                  {
+                    "columnId": "Segment",
+                    "label": "Sensor"
+                  }
+                ]
+              }
+            },
+            "name": "idrac-temp-grid"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbook52b4707e-a664-5fd9-a5e6-8608150680b6",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 0,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--HostHwmonTempCelsius",
+                  "aggregation": 3,
+                  "splitBy": "Sensor",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50,
+                  "columnName": "Max"
+                }
+              ],
+              "title": "Host hwmon sensors (max in range)",
+              "showOpenInMe": true,
+              "gridFormatType": 1,
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Subscription",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Namespace",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Metric",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Aggregation",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Segment Field",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Name",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Max",
+                    "formatter": 8,
+                    "formatOptions": {
+                      "min": 20,
+                      "max": 100,
+                      "palette": "greenRed"
+                    }
+                  },
+                  {
+                    "columnMatch": "Timeline",
+                    "formatter": 9,
+                    "formatOptions": {
+                      "palette": "blue"
+                    }
+                  }
+                ],
+                "filter": true,
+                "labelSettings": [
+                  {
+                    "columnId": "Name",
+                    "label": "Machine"
+                  },
+                  {
+                    "columnId": "Segment",
+                    "label": "Sensor"
+                  }
+                ]
+              }
+            },
+            "name": "hwmon-temp-grid"
+          }
+        ]
+      },
+      "name": "temperature",
+      "conditionalVisibility": {
+        "parameterName": "selectedTab",
+        "comparison": "isEqualTo",
+        "value": "temperature"
+      }
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "Input watts per power supply. A PSU reading **0** while its partner carries the load has usually lost feed or failed, and the machine has no redundancy left."
+            },
+            "name": "psu-text"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbookfbedfb64-b7f2-512b-9edb-1e6d62a4caad",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 0,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--IdracPowerInputWatts",
+                  "aggregation": 2,
+                  "splitBy": "PSU",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50,
+                  "columnName": "Min watts"
+                }
+              ],
+              "title": "Lowest input watts per PSU",
+              "showOpenInMe": true,
+              "gridFormatType": 1,
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Subscription",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Namespace",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Metric",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Aggregation",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Segment Field",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Name",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Min watts",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": "<=",
+                          "thresholdValue": "0",
+                          "representation": "4",
+                          "text": "{0} W"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "success",
+                          "text": "{0} W"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Timeline",
+                    "formatter": 9,
+                    "formatOptions": {
+                      "palette": "blue"
+                    }
+                  }
+                ],
+                "filter": true,
+                "labelSettings": [
+                  {
+                    "columnId": "Name",
+                    "label": "Machine"
+                  },
+                  {
+                    "columnId": "Segment",
+                    "label": "PSU"
+                  }
+                ]
+              }
+            },
+            "name": "psu-grid"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbooka3e47400-9e54-5c82-8c89-3f73dc6e871f",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 2,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--IdracPowerInputWatts",
+                  "aggregation": 4,
+                  "splitBy": "PSU",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50
+                }
+              ],
+              "title": "Input watts per PSU",
+              "showOpenInMe": true
+            },
+            "name": "psu-chart"
+          }
+        ]
+      },
+      "name": "psu",
+      "conditionalVisibility": {
+        "parameterName": "selectedTab",
+        "comparison": "isEqualTo",
+        "value": "psu"
+      }
+    },
+    {
+      "type": 12,
+      "content": {
+        "version": "NotebookGroup/1.0",
+        "groupType": "editable",
+        "items": [
+          {
+            "type": 1,
+            "content": {
+              "json": "`HostFilesystemDeviceError` is 1 when a filesystem reports a device error, and `HostFilesystemReadOnly` is 1 when it has been remounted read-only, which is typically a failing drive."
+            },
+            "name": "disks-text"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbook70fd395d-cbf6-594d-a6a3-514a074aa39c",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 0,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--HostFilesystemDeviceError",
+                  "aggregation": 3,
+                  "splitBy": "Device",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50,
+                  "columnName": "Error"
+                }
+              ],
+              "title": "Filesystem device errors (max)",
+              "showOpenInMe": true,
+              "gridFormatType": 1,
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Subscription",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Namespace",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Metric",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Aggregation",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Segment Field",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Name",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Error",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": ">",
+                          "thresholdValue": "0",
+                          "representation": "4",
+                          "text": "error"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "success",
+                          "text": "ok"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Timeline",
+                    "formatter": 9,
+                    "formatOptions": {
+                      "palette": "blue"
+                    }
+                  }
+                ],
+                "filter": true,
+                "labelSettings": [
+                  {
+                    "columnId": "Name",
+                    "label": "Machine"
+                  },
+                  {
+                    "columnId": "Segment",
+                    "label": "Device"
+                  }
+                ]
+              }
+            },
+            "name": "fs-error"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbooka7f0eaab-ee00-5efb-8733-0c05b5eabde2",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 0,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--HostFilesystemReadOnly",
+                  "aggregation": 3,
+                  "splitBy": "Mountpoint",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50,
+                  "columnName": "Read only"
+                }
+              ],
+              "title": "Read-only filesystems (max)",
+              "showOpenInMe": true,
+              "gridFormatType": 1,
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Subscription",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Namespace",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Metric",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Aggregation",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Segment Field",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Name",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Read only",
+                    "formatter": 18,
+                    "formatOptions": {
+                      "thresholdsOptions": "icons",
+                      "thresholdsGrid": [
+                        {
+                          "operator": ">",
+                          "thresholdValue": "0",
+                          "representation": "4",
+                          "text": "read-only"
+                        },
+                        {
+                          "operator": "Default",
+                          "thresholdValue": null,
+                          "representation": "success",
+                          "text": "read-write"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "columnMatch": "Timeline",
+                    "formatter": 9,
+                    "formatOptions": {
+                      "palette": "blue"
+                    }
+                  }
+                ],
+                "filter": true,
+                "labelSettings": [
+                  {
+                    "columnId": "Name",
+                    "label": "Machine"
+                  },
+                  {
+                    "columnId": "Segment",
+                    "label": "Mount point"
+                  }
+                ]
+              }
+            },
+            "name": "fs-readonly"
+          },
+          {
+            "type": 10,
+            "content": {
+              "chartId": "workbookdc91a26c-e162-5351-b205-d84a7ce5d465",
+              "version": "MetricsItem/2.0",
+              "size": 0,
+              "chartType": 0,
+              "resourceType": "microsoft.networkcloud/baremetalmachines",
+              "metricScope": 0,
+              "resourceParameter": "BareMetalMachines",
+              "resourceIds": [
+                "{BareMetalMachines}"
+              ],
+              "timeContext": {
+                "durationMs": 0
+              },
+              "timeContextFromParameter": "TimeRange",
+              "metrics": [
+                {
+                  "namespace": "microsoft.networkcloud/baremetalmachines",
+                  "metric": "microsoft.networkcloud/baremetalmachines--HostFilesystemUsage",
+                  "aggregation": 3,
+                  "splitBy": "Mountpoint",
+                  "splitBySortOrder": -1,
+                  "splitByLimit": 50,
+                  "columnName": "Used %"
+                }
+              ],
+              "title": "Filesystem usage % (max)",
+              "showOpenInMe": true,
+              "gridFormatType": 1,
+              "gridSettings": {
+                "formatters": [
+                  {
+                    "columnMatch": "Subscription",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Namespace",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Metric",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Aggregation",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Segment Field",
+                    "formatter": 5
+                  },
+                  {
+                    "columnMatch": "Name",
+                    "formatter": 13,
+                    "formatOptions": {
+                      "linkTarget": "Resource",
+                      "showIcon": true
+                    }
+                  },
+                  {
+                    "columnMatch": "Used %",
+                    "formatter": 8,
+                    "formatOptions": {
+                      "min": 0,
+                      "max": 100,
+                      "palette": "greenRed"
+                    }
+                  },
+                  {
+                    "columnMatch": "Timeline",
+                    "formatter": 9,
+                    "formatOptions": {
+                      "palette": "blue"
+                    }
+                  }
+                ],
+                "filter": true,
+                "labelSettings": [
+                  {
+                    "columnId": "Name",
+                    "label": "Machine"
+                  },
+                  {
+                    "columnId": "Segment",
+                    "label": "Mount point"
+                  }
+                ]
+              }
+            },
+            "name": "fs-usage"
+          }
+        ]
+      },
+      "name": "disks",
+      "conditionalVisibility": {
+        "parameterName": "selectedTab",
+        "comparison": "isEqualTo",
+        "value": "disks"
+      }
+    }
+  ],
+  "isLocked": false,
+  "fallbackResourceIds": [
+    "Azure Monitor"
+  ],
+  "$schema": "https://github.com/Microsoft/Application-Insights-Workbooks/blob/master/schema/workbook.json"
+}
