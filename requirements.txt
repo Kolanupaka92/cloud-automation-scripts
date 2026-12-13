@@ -8,6 +8,7 @@ keystoneauth1>=5.4.0
 
 # --- Azure: identity and shared -------------------------------------------
 azure-identity>=1.15.0
+cryptography>=42.0
 azure-core>=1.30.0
 azure-mgmt-resource>=23.0.0
 # SubscriptionClient moved out of azure-mgmt-resource; it now ships here.
@@ -20,7 +21,8 @@ azure-mgmt-monitor>=6.0.0
 azure-mgmt-containerservice>=28.0.0
 
 # --- Azure Operator Nexus (Network Cloud resource provider) ---------------
-azure-mgmt-networkcloud>=1.0.0
+# 3.x for runtime upgrade safeguards and on-demand credential rotation
+azure-mgmt-networkcloud>=3.0.0
 
 # --- Specs and plans (network onboarding, migration plans) -----------------
 PyYAML>=6.0
