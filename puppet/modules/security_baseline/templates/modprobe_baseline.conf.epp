@@ -1,0 +1,6 @@
+<%- | Array[String[1]] $disabled | -%>
+# Managed by Puppet (security_baseline::modules). Local edits are overwritten.
+<% $disabled.sort.each |$module| { -%>
+install <%= $module %> /bin/false
+blacklist <%= $module %>
+<% } -%>

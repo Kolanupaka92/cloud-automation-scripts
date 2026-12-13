@@ -1,0 +1,15 @@
+{
+  "name": "kolanupaka-security_baseline",
+  "version": "0.1.0",
+  "author": "Sai Kolanupaka",
+  "summary": "CIS-aligned Linux security baseline for physical and virtual fleets: SSH, kernel, audit, modules, file permissions.",
+  "license": "MIT",
+  "source": "https://github.com/Kolanupaka92/cloud-automation-scripts",
+  "dependencies": [],
+  "operatingsystem_support": [
+    {"operatingsystem": "RedHat", "operatingsystemrelease": ["8", "9"]},
+    {"operatingsystem": "Rocky", "operatingsystemrelease": ["8", "9"]},
+    {"operatingsystem": "Ubuntu", "operatingsystemrelease": ["22.04", "24.04"]}
+  ],
+  "requirements": [{"name": "puppet", "version_requirement": ">= 7.0.0 < 9.0.0"}]
+}

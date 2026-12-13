@@ -1,0 +1,82 @@
+# Author: Sai Kolanupaka
+#
+# Security gates on every push and pull request. Each job fails the build on
+# a finding, so a leaked secret, a vulnerable dependency or a risky workflow
+# never merges quietly. Actions are pinned to full commit SHAs, because a tag
+# can be moved to malicious code after it is trusted; tool versions are pinned
+# too, and Go installs are verified against the Go checksum database.
+---
+name: security
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"   # weekly, so new CVEs surface without a code change
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Secret scan (gitleaks, full history)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - run: go install github.com/zricethezav/gitleaks/v8@v8.30.1
+      - run: gitleaks git --redact --verbose .
+
+  python:
+    name: Python SAST and dependencies (bandit, pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: pip install bandit==1.9.4 pip-audit==2.10.1
+      - name: bandit (medium and above)
+        run: bandit -r . -ll -x ./tests,./.git
+      - name: pip-audit
+        run: pip-audit -r requirements.txt
+
+  iac:
+    name: IaC and workflow misconfiguration (checkov)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: pip install checkov==3.4.12
+      - run: checkov -d . --framework github_actions kubernetes --compact --quiet
+
+  go:
+    name: Go vulnerabilities (govulncheck)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gpu/go/gpu-health-exporter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
+        with:
+          go-version-file: gpu/go/gpu-health-exporter/go.mod
+          cache: false
+      - run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+      - run: govulncheck ./...
