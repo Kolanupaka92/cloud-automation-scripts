@@ -1,3 +1,3 @@
 module github.com/Kolanupaka92/cloud-automation-scripts/gpu/go/gpu-health-exporter
 
-go 1.23
+go 1.26
